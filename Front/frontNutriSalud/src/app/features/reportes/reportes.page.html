@@ -1,0 +1,49 @@
+<header class="page-header">
+  <div>
+    <p class="eyebrow">Análisis</p>
+    <h1>Reportes</h1>
+    <p class="subtitle">Indicadores listos para compartir con las empresas.</p>
+  </div>
+  <button type="button" class="primary-button" (click)="generateConsolidatedReport()">
+    <app-icon name="download" [size]="18" /> Generar reporte
+  </button>
+</header>
+
+<div class="report-grid">
+  @for (report of state.reports(); track report.id) {
+    <section class="card report-card">
+      <span [class]="'icon-box ' + report.tone">
+        <app-icon [name]="report.icon" />
+      </span>
+      <h2>{{ report.title }}</h2>
+      <p>{{ report.text }}</p>
+      <span class="report-meta">{{ report.meta }}</span>
+      <button type="button" class="secondary-button" (click)="prepareReport(report.title)">
+        Preparar archivo <app-icon name="arrow" [size]="16" />
+      </button>
+    </section>
+  }
+</div>
+
+<section class="card coverage-card">
+  <div class="card-heading">
+    <div>
+      <h3>Cobertura por empresa</h3>
+      <p>Avance de evaluaciones programadas en junio</p>
+    </div>
+    <span class="status healthy">77.5% total</span>
+  </div>
+
+  @for (company of state.companyCoverage(); track company.name) {
+    <div class="progress-row">
+      <div>
+        <strong>{{ company.name }}</strong>
+        <span>{{ company.countLabel }} trabajadores</span>
+      </div>
+      <div class="progress-track">
+        <i [style.width.%]="company.progress"></i>
+      </div>
+      <strong>{{ company.progress }}%</strong>
+    </div>
+  }
+</section>
