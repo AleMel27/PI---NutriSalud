@@ -1,0 +1,288 @@
+<header class="page-header">
+  <div>
+    <p class="eyebrow">Directorio</p>
+    <h1>Trabajadores</h1>
+    <p class="subtitle">Consulta resultados e historial de evaluaciones.</p>
+  </div>
+  <button type="button" class="primary-button" (click)="openNewWorker()">
+    <app-icon name="plus" [size]="18" /> Nuevo trabajador
+  </button>
+</header>
+
+<section class="card directory-card">
+  <div class="directory-toolbar">
+    <label class="search-field">
+      <app-icon name="search" [size]="18" />
+      <span class="sr-only">Buscar trabajador</span>
+      <input
+        type="search"
+        [ngModel]="state.globalSearchQuery()"
+        (ngModelChange)="state.globalSearchQuery.set($event)"
+        placeholder="Buscar por nombre o empresa"
+      />
+    </label>
+    <button type="button" class="secondary-button" (click)="toggleFilters()">
+      <app-icon name="filter" [size]="17" /> Filtros
+    </button>
+  </div>
+
+  @if (showFilters()) {
+    <div class="filter-drawer">
+      <label class="select-control">
+        <span class="sr-only">Filtrar por empresa</span>
+        <select
+          [ngModel]="companyFilter()"
+          (ngModelChange)="companyFilter.set($event)"
+          aria-label="Filtrar por empresa"
+        >
+          <option value="Todas">Todas las empresas</option>
+          @for (company of state.companies(); track company) {
+            <option [value]="company">{{ company }}</option>
+          }
+        </select>
+        <app-icon name="chevron" [size]="15" />
+      </label>
+
+      <label class="select-control">
+        <span class="sr-only">Filtrar por estado</span>
+        <select
+          [ngModel]="statusFilter()"
+          (ngModelChange)="statusFilter.set($event)"
+          aria-label="Filtrar por estado"
+        >
+          <option value="Todos">Todos los estados</option>
+          <option value="Saludable">Saludable</option>
+          <option value="Seguimiento">Seguimiento</option>
+          <option value="Prioritario">Prioritario</option>
+        </select>
+        <app-icon name="chevron" [size]="15" />
+      </label>
+
+      <button type="button" class="text-button" (click)="clearFilters()">Limpiar filtros</button>
+    </div>
+  }
+
+  @if (filteredWorkers().length > 0) {
+    <div class="people-grid">
+      @for (worker of filteredWorkers(); track worker.id) {
+        <article class="person-card">
+          <div class="person-top">
+            <app-avatar [initials]="worker.initials" [color]="worker.color" />
+            <span [class]="'status ' + state.statusClass(worker.status)">
+              {{ worker.status }}
+            </span>
+          </div>
+          <h3>{{ worker.name }}</h3>
+          <p>{{ worker.role }}</p>
+          <span class="company-name">{{ worker.company }}</span>
+          <div class="person-metrics">
+            <span>
+              <small>Último IMC</small>
+              <strong>{{ worker.imc }}</strong>
+            </span>
+            <span>
+              <small>Último salto</small>
+              <strong>{{ worker.jump }} cm</strong>
+            </span>
+          </div>
+          <button type="button" class="person-action" (click)="openHistory(worker)">
+            Ver historial <app-icon name="arrow" [size]="16" />
+          </button>
+        </article>
+      }
+    </div>
+  } @else {
+    <div class="empty-state">
+      <p>No se encontraron trabajadores con los filtros aplicados.</p>
+      <button type="button" class="secondary-button" (click)="clearFilters()">
+        Restablecer búsqueda
+      </button>
+    </div>
+  }
+</section>
+
+@if (selectedWorkerForHistory(); as worker) {
+  <div class="modal-backdrop" (click)="closeHistory()">
+    <div
+      class="modal-card"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="history-modal-title"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="modal-header">
+        <div class="worker-cell">
+          <app-avatar [initials]="worker.initials" [color]="worker.color" />
+          <div>
+            <h2 id="history-modal-title">{{ worker.name }}</h2>
+            <p>{{ worker.company }} · {{ worker.role }} · {{ worker.email }}</p>
+          </div>
+        </div>
+        <button type="button" class="row-button" (click)="closeHistory()" aria-label="Cerrar">
+          ×
+        </button>
+      </div>
+
+      <div class="person-metrics">
+        <span>
+          <small>Último IMC</small>
+          <strong>{{ worker.imc }}</strong>
+        </span>
+        <span>
+          <small>Último salto vertical</small>
+          <strong>{{ worker.jump }} cm</strong>
+        </span>
+      </div>
+
+      <div class="history-list">
+        @for (record of selectedHistory(); track record.id) {
+          <div class="history-item">
+            <div>
+              <strong>
+                {{ record.type === 'imc' ? 'Evaluación IMC' : 'Salto vertical' }} ·
+                {{ record.classification }}
+              </strong>
+              <small>{{ record.date }} · {{ record.notes }}</small>
+            </div>
+            <strong>{{ record.type === 'imc' ? record.value : record.value + ' cm' }}</strong>
+          </div>
+        } @empty {
+          <p class="subtitle">Sin registros adicionales en el historial.</p>
+        }
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" class="secondary-button" (click)="closeHistory()">Cerrar</button>
+        <a
+          class="primary-button"
+          routerLink="/evaluaciones"
+          [queryParams]="{ trabajador: worker.id }"
+          (click)="closeHistory()"
+        >
+          <app-icon name="plus" [size]="16" /> Registrar evaluación
+        </a>
+      </div>
+    </div>
+  </div>
+}
+
+@if (showNewWorkerModal()) {
+  <div class="modal-backdrop" (click)="closeNewWorker()">
+    <form
+      class="modal-card"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="new-worker-title"
+      (click)="$event.stopPropagation()"
+      (ngSubmit)="createWorker()"
+    >
+      <div class="modal-header">
+        <div>
+          <h2 id="new-worker-title">Nuevo trabajador</h2>
+          <p>Registra un colaborador para evaluaciones ocupacionales.</p>
+        </div>
+        <button type="button" class="row-button" (click)="closeNewWorker()" aria-label="Cerrar">
+          ×
+        </button>
+      </div>
+
+      <div class="field-grid">
+        <label class="field-label">
+          Nombre completo
+          <span class="input-shell">
+            <input
+              type="text"
+              name="newName"
+              [ngModel]="newName()"
+              (ngModelChange)="newName.set($event)"
+              placeholder="Ej. Sofía Vargas"
+              required
+            />
+          </span>
+        </label>
+        <label class="field-label">
+          Empresa
+          <span class="input-shell">
+            <select
+              name="newCompany"
+              [ngModel]="newCompany()"
+              (ngModelChange)="newCompany.set($event)"
+            >
+              @for (company of state.companies(); track company) {
+                <option [value]="company">{{ company }}</option>
+              }
+            </select>
+          </span>
+        </label>
+      </div>
+
+      <div class="field-grid">
+        <label class="field-label">
+          Área / Puesto
+          <span class="input-shell">
+            <input
+              type="text"
+              name="newRole"
+              [ngModel]="newRole()"
+              (ngModelChange)="newRole.set($event)"
+              placeholder="Ej. Calidad"
+              required
+            />
+          </span>
+        </label>
+        <label class="field-label">
+          Correo corporativo
+          <span class="input-shell">
+            <input
+              type="email"
+              name="newEmail"
+              [ngModel]="newEmail()"
+              (ngModelChange)="newEmail.set($event)"
+              placeholder="nombre@empresa.pe"
+              required
+            />
+          </span>
+        </label>
+      </div>
+
+      <div class="field-grid">
+        <label class="field-label">
+          IMC inicial
+          <span class="input-with-unit">
+            <input
+              type="number"
+              name="newImc"
+              step="0.1"
+              min="12"
+              max="55"
+              [ngModel]="newImc()"
+              (ngModelChange)="newImc.set($event)"
+            />
+            <b>kg/m²</b>
+          </span>
+        </label>
+        <label class="field-label">
+          Salto inicial
+          <span class="input-with-unit">
+            <input
+              type="number"
+              name="newJump"
+              min="10"
+              max="90"
+              [ngModel]="newJump()"
+              (ngModelChange)="newJump.set($event)"
+            />
+            <b>cm</b>
+          </span>
+        </label>
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" class="secondary-button" (click)="closeNewWorker()">Cancelar</button>
+        <button type="submit" class="primary-button">
+          <app-icon name="check" [size]="16" /> Guardar trabajador
+        </button>
+      </div>
+    </form>
+  </div>
+}

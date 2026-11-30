@@ -1,0 +1,257 @@
+<header class="page-header">
+  <div>
+    <p class="eyebrow">Martes, 24 de junio</p>
+    <h1>Buenos días, Dra. Valeria</h1>
+    <p class="subtitle">Este es el panorama de salud de tus empresas hoy.</p>
+  </div>
+  <a class="primary-button" routerLink="/evaluaciones">
+    <app-icon name="plus" [size]="18" /> Nueva evaluación
+  </a>
+</header>
+
+<div class="summary-grid">
+  <section class="card summary-card">
+    <span class="icon-box blue">
+      <app-icon name="clipboard" />
+    </span>
+    <div>
+      <p>Evaluaciones este mes</p>
+      <strong>{{ state.monthlyEvaluationsCount() }}</strong>
+      <span class="trend positive"> ↑ 12% <small>vs. mayo</small> </span>
+    </div>
+  </section>
+
+  <section class="card summary-card">
+    <span class="icon-box green">
+      <app-icon name="team" />
+    </span>
+    <div>
+      <p>Trabajadores evaluados</p>
+      <strong>{{ state.evaluatedWorkersCount() }}</strong>
+      <span class="trend neutral">de 240 activos</span>
+    </div>
+  </section>
+
+  <section class="card summary-card">
+    <span class="icon-box orange">
+      <app-icon name="heart" />
+    </span>
+    <div>
+      <p>En rango saludable</p>
+      <strong>72%</strong>
+      <span class="trend positive"> ↑ 4.2% <small>este trimestre</small> </span>
+    </div>
+  </section>
+
+  <section class="card summary-card">
+    <span class="icon-box purple">
+      <app-icon name="activity" />
+    </span>
+    <div>
+      <p>Seguimientos pendientes</p>
+      <strong>{{ state.pendingFollowUpsCount() }}</strong>
+      <span class="trend warning">Requieren atención</span>
+    </div>
+  </section>
+</div>
+
+<div class="section-toolbar">
+  <div>
+    <h2>Resumen de evaluaciones</h2>
+    <p>Resultados consolidados de tus empresas</p>
+  </div>
+  <div class="filters">
+    <label class="select-control">
+      <span class="sr-only">Empresa seleccionada</span>
+      <select
+        [value]="selectedCompany()"
+        (change)="onCompanyChange($any($event.target).value)"
+        aria-label="Empresa seleccionada"
+      >
+        <option value="Todas las empresas">Todas las empresas</option>
+        @for (company of state.companies(); track company) {
+          <option [value]="company">{{ company }}</option>
+        }
+      </select>
+      <app-icon name="chevron" [size]="15" />
+    </label>
+
+    <label class="select-control">
+      <span class="sr-only">Período</span>
+      <select
+        [value]="selectedPeriod()"
+        (change)="onPeriodChange($any($event.target).value)"
+        aria-label="Período"
+      >
+        <option value="Últimos 6 meses">Últimos 6 meses</option>
+        <option value="Este mes">Este mes</option>
+        <option value="Este trimestre">Este trimestre</option>
+      </select>
+      <app-icon name="chevron" [size]="15" />
+    </label>
+  </div>
+</div>
+
+<div class="dashboard-grid">
+  <section class="card chart-card">
+    <div class="card-heading">
+      <div>
+        <h3>Evaluaciones por mes</h3>
+        <p>IMC y salto vertical · {{ selectedPeriod().toLowerCase() }}</p>
+      </div>
+      <div class="legend">
+        <span><i class="dot blue-dot"></i>IMC</span>
+        <span><i class="dot purple-dot"></i>Salto vertical</span>
+      </div>
+    </div>
+
+    <div
+      class="bar-chart"
+      role="img"
+      aria-label="Gráfico de evaluaciones mensuales. IMC aumenta de 76 en enero a 124 en junio. Salto vertical aumenta de 54 a 96."
+    >
+      <div class="y-labels">
+        @for (n of gridLines; track n) {
+          <span>{{ n }}</span>
+        }
+      </div>
+      <div class="bar-plot">
+        @for (n of gridLines; track n) {
+          <i class="grid-line"></i>
+        }
+        <div class="bars">
+          @for (item of state.monthlyData(); track item.month) {
+            <div class="bar-group">
+              <div class="bar-pair">
+                <i class="bar blue-bar" [style.height.%]="(item.imc / 150) * 100"></i>
+                <i class="bar purple-bar" [style.height.%]="(item.jump / 150) * 100"></i>
+              </div>
+              <span>{{ item.month }}</span>
+            </div>
+          }
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card distribution-card">
+    <div class="card-heading">
+      <div>
+        <h3>Distribución de IMC</h3>
+        <p>{{ state.evaluatedWorkersCount() }} evaluaciones vigentes</p>
+      </div>
+      <a class="icon-button" routerLink="/reportes" aria-label="Ver detalles en reportes">
+        <app-icon name="arrow" [size]="19" />
+      </a>
+    </div>
+
+    <div class="distribution-content">
+      <div
+        class="donut"
+        role="img"
+        aria-label="Distribución: 58 por ciento saludable, 27 por ciento sobrepeso, 10 por ciento obesidad y 5 por ciento bajo peso."
+      >
+        <span>
+          <strong>58%</strong>
+          <small>Saludable</small>
+        </span>
+      </div>
+
+      <ul class="distribution-list">
+        <li>
+          <span><i class="dot green-dot"></i>Saludable</span>
+          <strong>108</strong>
+        </li>
+        <li>
+          <span><i class="dot orange-dot"></i>Sobrepeso</span>
+          <strong>50</strong>
+        </li>
+        <li>
+          <span><i class="dot red-dot"></i>Obesidad</span>
+          <strong>19</strong>
+        </li>
+        <li>
+          <span><i class="dot gray-dot"></i>Bajo peso</span>
+          <strong>9</strong>
+        </li>
+      </ul>
+    </div>
+
+    <div class="insight">
+      <span class="insight-icon">
+        <app-icon name="activity" [size]="17" />
+      </span>
+      <p>
+        <strong>4.2% de mejora</strong>
+        <br />
+        frente al trimestre anterior
+      </p>
+    </div>
+  </section>
+</div>
+
+<section class="card recent-card">
+  <div class="card-heading">
+    <div>
+      <h3>Evaluaciones recientes</h3>
+      <p>Últimos registros de todas las empresas</p>
+    </div>
+    <a class="text-button" routerLink="/trabajadores">
+      Ver todas <app-icon name="arrow" [size]="16" />
+    </a>
+  </div>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Trabajador</th>
+          <th>Empresa</th>
+          <th>Evaluación</th>
+          <th>Resultado</th>
+          <th>Fecha</th>
+          <th><span class="sr-only">Estado</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (worker of visibleWorkers(); track worker.id; let index = $index) {
+          <tr>
+            <td>
+              <div class="worker-cell">
+                <app-avatar [initials]="worker.initials" [color]="worker.color" [small]="true" />
+                <div>
+                  <strong>{{ worker.name }}</strong>
+                  <span>{{ worker.role }}</span>
+                </div>
+              </div>
+            </td>
+            <td>{{ worker.company }}</td>
+            <td>
+              <span [class]="'type-icon ' + (index % 2 ? 'purple' : 'blue')">
+                <app-icon [name]="index % 2 ? 'activity' : 'ruler'" [size]="15" />
+              </span>
+              {{ index % 2 ? 'Salto vertical' : 'IMC' }}
+            </td>
+            <td>
+              <strong>{{ index % 2 ? worker.jump + ' cm' : worker.imc }}</strong>
+              <span [class]="'status ' + state.statusClass(worker.status)">
+                {{ worker.status }}
+              </span>
+            </td>
+            <td>{{ worker.date }}</td>
+            <td>
+              <a
+                class="row-button"
+                routerLink="/evaluaciones"
+                [queryParams]="{ trabajador: worker.id }"
+                [attr.aria-label]="'Ver evaluación de ' + worker.name"
+              >
+                <app-icon name="chevron" [size]="17" />
+              </a>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</section>
