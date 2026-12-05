@@ -28,6 +28,39 @@ const TITLE_MAP: Record<string, string> = {
     ToastComponent,
   ],
   templateUrl: './shell.component.html',
+  styles: `
+    .logout-button {
+      width: 100%;
+      min-height: 38px;
+      margin-top: 8px;
+      padding: 0 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      border: 1px solid #cce6d8;
+      border-radius: 10px;
+      color: var(--accent);
+      background: var(--accent-soft);
+      font-size: 12px;
+      font-weight: 650;
+      transition:
+        background 0.15s ease,
+        color 0.15s ease,
+        border-color 0.15s ease;
+    }
+
+    .logout-button:hover {
+      border-color: var(--accent);
+      color: white;
+      background: var(--accent);
+    }
+
+    .logout-button:active {
+      background: var(--accent-strong);
+      border-color: var(--accent-strong);
+    }
+  `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ShellComponent {
@@ -74,6 +107,10 @@ export class ShellComponent {
 
   closeNotifications(): void {
     this.notificationsOpen.set(false);
+  }
+
+  logout(): void {
+    void this.router.navigate(['/login']);
   }
 
   private syncTitleFromUrl(url: string): void {
