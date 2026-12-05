@@ -42,6 +42,11 @@ export const routes: Routes = [
     ],
   },
   {
+    path: 'login',
+    title: 'Iniciar sesión · NutriSalud',
+    loadComponent: () => import('./login/login.component').then((m) => m.LoginComponent),
+  },
+  {
     path: '**',
     redirectTo: 'resumen',
   },

@@ -1,0 +1,104 @@
+<div class="login-page">
+  <section class="login-card card" aria-labelledby="login-title">
+    <header class="login-brand">
+      <span class="brand-mark login-brand-mark" aria-hidden="true">
+        <app-icon name="heart" [size]="24" [strokeWidth]="2.1" />
+      </span>
+      <div class="login-brand-text">
+        <strong>NutriSalud - Salud ocupacional</strong>
+        <small>Plataforma de evaluación nutricional laboral</small>
+      </div>
+    </header>
+
+    <div class="login-heading">
+      <p class="eyebrow">Acceso al sistema</p>
+      <h1 id="login-title">Iniciar sesión</h1>
+      <p class="subtitle">Ingresa tus credenciales para continuar al panel ocupacional.</p>
+    </div>
+
+    <form class="login-form" [formGroup]="loginForm" (ngSubmit)="onSubmit()" novalidate>
+      <div class="form-field">
+        <label class="field-label" for="login-correo">
+          Correo electrónico
+          <span
+            class="input-shell login-input"
+            [class.invalid]="correoControl.invalid && (correoControl.touched || submitted())"
+          >
+            <app-icon name="mail" [size]="18" />
+            <input
+              id="login-correo"
+              type="email"
+              formControlName="correo"
+              autocomplete="email"
+              placeholder="nombre@nutrisalud.com"
+              (input)="clearAuthError()"
+              [attr.aria-invalid]="correoControl.invalid && (correoControl.touched || submitted())"
+            />
+          </span>
+        </label>
+
+        @if (correoControl.invalid && (correoControl.touched || submitted())) {
+          <p class="field-error" role="alert">
+            @if (correoControl.hasError('required')) {
+              El correo electrónico es obligatorio.
+            } @else if (correoControl.hasError('email')) {
+              Ingresa un correo electrónico con formato válido.
+            }
+          </p>
+        }
+      </div>
+
+      <div class="form-field">
+        <label class="field-label" for="login-contrasena">
+          Contraseña
+          <span
+            class="input-shell login-input"
+            [class.invalid]="contrasenaControl.invalid && (contrasenaControl.touched || submitted())"
+          >
+            <app-icon name="user" [size]="18" />
+            <input
+              id="login-contrasena"
+              [type]="showPassword() ? 'text' : 'password'"
+              formControlName="contrasena"
+              autocomplete="current-password"
+              placeholder="Mínimo 6 caracteres"
+              (input)="clearAuthError()"
+              [attr.aria-invalid]="
+                contrasenaControl.invalid && (contrasenaControl.touched || submitted())
+              "
+            />
+            <button
+              type="button"
+              class="toggle-password"
+              (click)="togglePasswordVisibility()"
+              [attr.aria-label]="showPassword() ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+            >
+              {{ showPassword() ? 'Ocultar' : 'Mostrar' }}
+            </button>
+          </span>
+        </label>
+
+        @if (contrasenaControl.invalid && (contrasenaControl.touched || submitted())) {
+          <p class="field-error" role="alert">
+            @if (contrasenaControl.hasError('required')) {
+              La contraseña es obligatoria.
+            } @else if (contrasenaControl.hasError('minlength')) {
+              La contraseña debe tener al menos 6 caracteres.
+            }
+          </p>
+        }
+      </div>
+
+      @if (authError()) {
+        <div class="auth-error" role="alert">
+          <span>{{ authError() }}</span>
+        </div>
+      }
+
+      <button type="submit" class="primary-button login-submit">
+        <span>Ingresar</span>
+        <app-icon name="arrow" [size]="18" />
+      </button>
+    </form>
+  </section>
+</div>
