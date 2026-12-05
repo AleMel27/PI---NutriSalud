@@ -18,7 +18,11 @@
       <h2>{{ report.title }}</h2>
       <p>{{ report.text }}</p>
       <span class="report-meta">{{ report.meta }}</span>
-      <button type="button" class="secondary-button" (click)="prepareReport(report.title)">
+      <button
+        type="button"
+        class="secondary-button"
+        (click)="prepareReport(report.id, report.title)"
+      >
         Preparar archivo <app-icon name="arrow" [size]="16" />
       </button>
     </section>

@@ -194,9 +194,9 @@
   <div class="card-heading">
     <div>
       <h3>Evaluaciones recientes</h3>
-      <p>Últimos registros de todas las empresas</p>
+      <p>Últimos registros de {{ selectedCompany().toLowerCase() }}</p>
     </div>
-    <a class="text-button" routerLink="/trabajadores">
+    <a class="text-button" routerLink="/historial">
       Ver todas <app-icon name="arrow" [size]="16" />
     </a>
   </div>
@@ -214,41 +214,47 @@
         </tr>
       </thead>
       <tbody>
-        @for (worker of visibleWorkers(); track worker.id; let index = $index) {
-          <tr>
-            <td>
-              <div class="worker-cell">
-                <app-avatar [initials]="worker.initials" [color]="worker.color" [small]="true" />
-                <div>
-                  <strong>{{ worker.name }}</strong>
-                  <span>{{ worker.role }}</span>
+        @for (record of recentEvaluations(); track record.id) {
+          @if (workerFor(record); as worker) {
+            <tr>
+              <td>
+                <div class="worker-cell">
+                  <app-avatar [initials]="worker.initials" [color]="worker.color" [small]="true" />
+                  <div>
+                    <strong>{{ worker.name }}</strong>
+                    <span>{{ worker.role }}</span>
+                  </div>
                 </div>
-              </div>
-            </td>
-            <td>{{ worker.company }}</td>
-            <td>
-              <span [class]="'type-icon ' + (index % 2 ? 'purple' : 'blue')">
-                <app-icon [name]="index % 2 ? 'activity' : 'ruler'" [size]="15" />
-              </span>
-              {{ index % 2 ? 'Salto vertical' : 'IMC' }}
-            </td>
-            <td>
-              <strong>{{ index % 2 ? worker.jump + ' cm' : worker.imc }}</strong>
-              <span [class]="'status ' + state.statusClass(worker.status)">
-                {{ worker.status }}
-              </span>
-            </td>
-            <td>{{ worker.date }}</td>
-            <td>
-              <a
-                class="row-button"
-                routerLink="/evaluaciones"
-                [queryParams]="{ trabajador: worker.id }"
-                [attr.aria-label]="'Ver evaluación de ' + worker.name"
-              >
-                <app-icon name="chevron" [size]="17" />
-              </a>
-            </td>
+              </td>
+              <td>{{ worker.company }}</td>
+              <td>
+                <span [class]="'type-icon ' + (record.type === 'jump' ? 'purple' : 'blue')">
+                  <app-icon [name]="record.type === 'jump' ? 'activity' : 'ruler'" [size]="15" />
+                </span>
+                {{ record.type === 'jump' ? 'Salto vertical' : 'IMC' }}
+              </td>
+              <td>
+                <strong>{{ record.value }}{{ record.type === 'jump' ? ' cm' : '' }}</strong>
+                <span [class]="'status ' + state.statusClass(worker.status)">
+                  {{ record.classification }}
+                </span>
+              </td>
+              <td>{{ record.date }}</td>
+              <td>
+                <a
+                  class="row-button"
+                  routerLink="/evaluaciones"
+                  [queryParams]="{ trabajador: worker.id, tipo: record.type }"
+                  [attr.aria-label]="'Ver evaluación de ' + worker.name"
+                >
+                  <app-icon name="chevron" [size]="17" />
+                </a>
+              </td>
+            </tr>
+          }
+        } @empty {
+          <tr>
+            <td colspan="6" class="empty-state">No hay evaluaciones para esta empresa.</td>
           </tr>
         }
       </tbody>

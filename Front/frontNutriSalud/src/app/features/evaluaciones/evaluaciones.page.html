@@ -4,6 +4,9 @@
     <h1>Registrar resultados</h1>
     <p class="subtitle">Los cálculos se actualizan a medida que ingresas los datos.</p>
   </div>
+  <a class="secondary-button" routerLink="/historial">
+    <app-icon name="clipboard" [size]="18" /> Ver historial
+  </a>
 </header>
 
 <div class="segmented" role="tablist" aria-label="Tipo de evaluación">
@@ -61,9 +64,7 @@
           <span>{{ worker.company }} · {{ worker.role }}</span>
           <small>{{ worker.email }}</small>
         </div>
-        <span class="verified">
-          <app-icon name="check" [size]="14" /> Correo verificado
-        </span>
+        <span class="verified"> <app-icon name="check" [size]="14" /> Correo verificado </span>
       </div>
     }
 

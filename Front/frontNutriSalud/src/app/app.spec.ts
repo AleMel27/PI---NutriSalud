@@ -3,6 +3,7 @@ import { provideRouter } from '@angular/router';
 import { App } from './app';
 import { routes } from './app.routes';
 import { NutriSaludStateService } from './core/services/nutrisalud-state.service';
+import { serializeCsv } from './shared/utils/csv';
 
 describe('NutriSalud Angular App', () => {
   beforeEach(async () => {
@@ -24,6 +25,7 @@ describe('NutriSalud Angular App', () => {
     expect(childPaths).toContain('evaluaciones');
     expect(childPaths).toContain('trabajadores');
     expect(childPaths).toContain('reportes');
+    expect(childPaths).toContain('historial');
   });
 
   it('should save an evaluation and update worker metrics and notification', () => {
@@ -44,5 +46,17 @@ describe('NutriSalud Angular App', () => {
     expect(state.monthlyEvaluationsCount()).toBe(beforeCount + 1);
     expect(state.toastMessage()).toContain('María González');
     state.clearToast();
+  });
+
+  it('should serialize CSV values and neutralize spreadsheet formulas', () => {
+    expect(
+      serializeCsv([
+        ['Nombre', 'Observación'],
+        ['María González', 'Dice "hola", todo bien'],
+        ['Carlos', '=HYPERLINK("https://example.com")'],
+      ]),
+    ).toBe(
+      '"Nombre","Observación"\r\n"María González","Dice ""hola"", todo bien"\r\n"Carlos","\'=HYPERLINK(""https://example.com"")"',
+    );
   });
 });
