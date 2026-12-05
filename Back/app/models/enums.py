@@ -29,6 +29,14 @@ class EstadoNotificacion(StrEnum):
     PENDIENTE = "PENDIENTE"
     ENVIADO = "ENVIADO"
     ERROR = "ERROR"
+    PROCESANDO = "PROCESANDO"
+    CANCELADO = "CANCELADO"
+
+
+class TipoErrorNotificacion(StrEnum):
+    RECUPERABLE = "RECUPERABLE"
+    PERMANENTE = "PERMANENTE"
+    INCIERTO = "INCIERTO"
 
 
 class EstadoVerificacionCorreo(StrEnum):

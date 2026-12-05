@@ -12,3 +12,11 @@ def test_app_error_conserva_datos_y_puede_capturarse():
     with pytest.raises(AppError) as captured:
         raise error
     assert captured.value is error
+
+
+
+def test_headers_opcionales_compatibles():
+    assert AppError(404, "Ausente", "RECURSO_NO_ENCONTRADO").headers is None
+    error = AppError(401, "Se requiere autenticación", "NO_AUTENTICADO", headers={"WWW-Authenticate": "Bearer"})
+    assert error.headers == {"WWW-Authenticate": "Bearer"}
+    assert str(error) == "Se requiere autenticación"

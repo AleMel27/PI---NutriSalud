@@ -4,7 +4,9 @@ from sqlalchemy.orm import Session
 from app.models.empresa import Empresa
 
 
-def buscar_por_id(db: Session, id_empresa: int) -> Empresa | None:
+def buscar_por_id(db: Session, id_empresa: int, *, bloquear: bool = False) -> Empresa | None:
+    if bloquear:
+        return db.get(Empresa, id_empresa, with_for_update=True, populate_existing=True)
     return db.get(Empresa, id_empresa)
 
 

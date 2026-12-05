@@ -194,3 +194,34 @@ def test_errores_config_no_imprimen_entrada():
     with pytest.raises(ValidationError) as exc:
         settings(DB_PORT="secreto-ficticio")
     assert "secreto-ficticio" not in str(exc.value)
+
+
+@pytest.mark.parametrize('valor',[0,-1,'invalido'])
+def test_caducidad_reserva_debe_ser_positiva(valor):
+    with pytest.raises(ValidationError):settings(MAIL_RESERVATION_TIMEOUT_SECONDS=valor)
+
+
+def test_caducidad_reserva_default_y_configurable():
+    assert settings().MAIL_RESERVATION_TIMEOUT_SECONDS==120
+    assert settings(MAIL_RESERVATION_TIMEOUT_SECONDS=180).MAIL_RESERVATION_TIMEOUT_SECONDS==180
+
+
+@pytest.mark.parametrize("valor", [0, -1, "invalido"])
+def test_timeout_smtp_rechaza_valores_invalidos(valor):
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None, DB_USER="sintetico", MAIL_SEND_TIMEOUT_SECONDS=valor)
+
+
+def test_timeout_smtp_default_y_personalizado():
+    assert Settings(_env_file=None, DB_USER="sintetico").MAIL_SEND_TIMEOUT_SECONDS == 30
+    assert Settings(_env_file=None, DB_USER="sintetico", MAIL_SEND_TIMEOUT_SECONDS=20).MAIL_SEND_TIMEOUT_SECONDS == 20
+
+
+@pytest.mark.parametrize('valor',[0,-1,'invalido'])
+def test_intervalo_worker_invalido(valor):
+    with pytest.raises(ValidationError):settings(MAIL_WORKER_POLL_INTERVAL_SECONDS=valor)
+
+
+def test_intervalo_worker_default_y_personalizado():
+    assert settings().MAIL_WORKER_POLL_INTERVAL_SECONDS==5
+    assert settings(MAIL_WORKER_POLL_INTERVAL_SECONDS=10).MAIL_WORKER_POLL_INTERVAL_SECONDS==10

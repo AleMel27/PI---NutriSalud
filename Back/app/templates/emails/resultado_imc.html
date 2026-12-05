@@ -1,0 +1,9 @@
+{% extends "_resultado_base.html" %}
+{% set titulo = "Evaluación de IMC" %}
+{% set actualizacion = false %}
+{% block valores %}
+<tr><th scope="row" style="padding:12px 8px;border-bottom:1px solid #e2e8f0;text-align:left;font-weight:normal;">Peso</th><td style="padding:12px 8px;border-bottom:1px solid #e2e8f0;text-align:right;font-weight:bold;">{{ peso }} kg</td></tr>
+<tr><th scope="row" style="padding:12px 8px;border-bottom:1px solid #e2e8f0;text-align:left;font-weight:normal;">Talla</th><td style="padding:12px 8px;border-bottom:1px solid #e2e8f0;text-align:right;font-weight:bold;">{{ talla }} m</td></tr>
+<tr><th scope="row" style="padding:12px 8px;border-bottom:1px solid #e2e8f0;text-align:left;font-weight:normal;">Índice de masa corporal</th><td style="padding:12px 8px;border-bottom:1px solid #e2e8f0;text-align:right;font-weight:bold;">{{ imc }} kg/m²</td></tr>
+<tr><th scope="row" style="padding:12px 8px;border-bottom:1px solid #e2e8f0;text-align:left;font-weight:normal;">Clasificación nutricional</th><td style="padding:12px 8px;border-bottom:1px solid #e2e8f0;text-align:right;font-weight:bold;">{{ clasificacion }}</td></tr>
+{% endblock %}

@@ -5,7 +5,9 @@ from app.models.enums import TipoDocumento
 from app.models.trabajador import Trabajador
 
 
-def buscar_por_id(db: Session, id_trabajador: int) -> Trabajador | None:
+def buscar_por_id(db: Session, id_trabajador: int, *, bloquear: bool = False) -> Trabajador | None:
+    if bloquear:
+        return db.get(Trabajador, id_trabajador, with_for_update=True, populate_existing=True)
     return db.get(Trabajador, id_trabajador)
 
 

@@ -11,12 +11,14 @@ from app.core.exceptions import AppError
 from app.models.auditoria import Auditoria
 from app.models.rol import Rol
 from app.models.usuario import Usuario
-from app.repositories import auditoria_repository, rol_repository, usuario_repository
+from app.repositories import auditoria_repository, rol_repository
 from app.schemas.filtros import UsuarioFiltros
 from app.schemas.paginacion import PaginacionParams
 from app.schemas.usuario import UsuarioCreate, UsuarioUpdate
 from app.services import usuario_service
 from tests.integration.conftest import id_catalogo_libre
+
+from tests.integration.rbac_datos import actor_admin, roles_rbac
 
 
 @pytest.fixture
@@ -25,19 +27,19 @@ def entrada(datos):
                          correo=f"nuevo-{datos.marca}@example.com", nombre_usuario=f"nuevo-{datos.marca}", password="abcdef")
 
 
-def test_registro_actualizacion_parcial_y_estados(db, datos, entrada, motor_pruebas):
-    creado = usuario_service.registrar(db, entrada, actor=datos.usuario)
+def test_registro_actualizacion_parcial_y_estados(db, datos, entrada, motor_pruebas, actor_admin):
+    creado = usuario_service.registrar(db, entrada, actor=actor_admin)
     usuario = db.get(Usuario, creado.id_usuario)
     assert security.verify_password("abcdef", usuario.password_hash)
     anterior = usuario.password_hash
-    cambiado = usuario_service.actualizar(db, creado.id_usuario, UsuarioUpdate(nombres="Modificado"), actor=datos.usuario)
+    cambiado = usuario_service.actualizar(db, creado.id_usuario, UsuarioUpdate(nombres="Modificado"), actor=actor_admin)
     assert cambiado.nombres == "Modificado" and cambiado.correo == creado.correo
     assert "password" not in cambiado.model_dump_json()
-    usuario_service.desactivar(db, creado.id_usuario, actor=datos.usuario)
+    usuario_service.desactivar(db, creado.id_usuario, actor=actor_admin)
     with pytest.raises(AppError) as error:
-        usuario_service.desactivar(db, creado.id_usuario, actor=datos.usuario)
+        usuario_service.desactivar(db, creado.id_usuario, actor=actor_admin)
     assert error.value.code == "USUARIO_INACTIVO"
-    assert usuario_service.activar(db, creado.id_usuario, actor=datos.usuario).activo
+    assert usuario_service.activar(db, creado.id_usuario, actor=actor_admin).activo
     with Session(motor_pruebas, autoflush=False, expire_on_commit=True) as lector:
         assert lector.get(Usuario, creado.id_usuario).password_hash == anterior
         acciones = lector.scalars(select(Auditoria.accion).where(Auditoria.entidad == "usuario", Auditoria.id_entidad == creado.id_usuario)).all()
@@ -46,26 +48,26 @@ def test_registro_actualizacion_parcial_y_estados(db, datos, entrada, motor_prue
             assert "password" not in str(detalle) and "abcdef" not in str(detalle)
 
 
-def test_cambio_de_rol_con_relacion_anterior_cargada(db, datos, entrada):
+def test_cambio_de_rol_con_relacion_anterior_cargada(db, datos, entrada, actor_admin):
     otro = rol_repository.buscar_por_nombre(db, "EVALUADOR")
     if otro is None:
         otro = Rol(id_rol=id_catalogo_libre(db, Rol), nombre="EVALUADOR", descripcion="Catálogo de prueba")
         db.add(otro)
         db.flush()
     id_rol = otro.id_rol
-    creado = usuario_service.registrar(db, entrada, actor=datos.usuario)
+    creado = usuario_service.registrar(db, entrada, actor=actor_admin)
     usuario = db.get(Usuario, creado.id_usuario)
     anterior = usuario.rol
     assert anterior.id_rol != id_rol
-    salida = usuario_service.actualizar(db, usuario.id_usuario, UsuarioUpdate(id_rol=id_rol), actor=datos.usuario)
+    salida = usuario_service.actualizar(db, usuario.id_usuario, UsuarioUpdate(id_rol=id_rol), actor=actor_admin)
     assert salida.id_rol == id_rol
     assert usuario.id_rol == usuario.rol.id_rol == id_rol
 
 
 @pytest.mark.parametrize("operacion", ["registrar", "actualizar"])
-def test_error_real_de_auditoria_revierte_usuario(db, datos, entrada, monkeypatch, motor_pruebas, operacion):
+def test_error_real_de_auditoria_revierte_usuario(db, datos, entrada, monkeypatch, motor_pruebas, operacion, actor_admin):
     if operacion == "actualizar":
-        existente = usuario_service.registrar(db, entrada, actor=datos.usuario)
+        existente = usuario_service.registrar(db, entrada, actor=actor_admin)
         identificador = existente.id_usuario
     else:
         db.commit()
@@ -81,9 +83,9 @@ def test_error_real_de_auditoria_revierte_usuario(db, datos, entrada, monkeypatc
     monkeypatch.setattr(auditoria_repository, "registrar", auditar_invalido)
     with pytest.raises(IntegrityError) as error:
         if operacion == "registrar":
-            usuario_service.registrar(db, entrada, actor=datos.usuario)
+            usuario_service.registrar(db, entrada, actor=actor_admin)
         else:
-            usuario_service.actualizar(db, identificador, UsuarioUpdate(nombres="No debe persistir"), actor=datos.usuario)
+            usuario_service.actualizar(db, identificador, UsuarioUpdate(nombres="No debe persistir"), actor=actor_admin)
     assert error.value.orig.args[0] == 1048
     with Session(motor_pruebas, autoflush=False, expire_on_commit=True) as lector:
         if operacion == "registrar":
@@ -99,19 +101,10 @@ def test_error_real_de_auditoria_revierte_usuario(db, datos, entrada, monkeypatc
 
 
 @pytest.mark.parametrize("colision,codigo", [("username", "USUARIO_DUPLICADO"), ("correo", "CORREO_DUPLICADO")])
-def test_unique_concurrente_traducida_sin_confirmacion_parcial(db, datos, entrada, motor_pruebas, monkeypatch, colision, codigo):
-    actor_id = datos.usuario.id_usuario
+def test_unique_concurrente_traducida_sin_confirmacion_parcial(db, datos, entrada, motor_pruebas, monkeypatch, colision, codigo, actor_admin):
+    actor_id = actor_admin.id_usuario
     db.commit()
     barrera = Barrier(2)
-    buscar = usuario_repository.buscar_por_correo
-
-    def buscar_y_sincronizar(session, correo):
-        encontrado = buscar(session, correo)
-        barrera.wait(timeout=5)
-        return encontrado
-
-    monkeypatch.setattr(usuario_repository, "buscar_por_correo", buscar_y_sincronizar)
-
     def registrar(numero):
         nombre = entrada.nombre_usuario if colision == "username" else f"{entrada.nombre_usuario}-{numero}"
         correo = str(entrada.correo) if colision == "correo" else f"{numero}-{entrada.correo}"
@@ -119,6 +112,7 @@ def test_unique_concurrente_traducida_sin_confirmacion_parcial(db, datos, entrad
                                 nombre_usuario=nombre, correo=correo, password="abcdef")
         with Session(motor_pruebas, autoflush=False, expire_on_commit=True) as session:
             actor = session.get(Usuario, actor_id)
+            barrera.wait(timeout=5)
             try:
                 resultado = usuario_service.registrar(session, request, actor=actor)
                 return "confirmado", resultado.id_usuario

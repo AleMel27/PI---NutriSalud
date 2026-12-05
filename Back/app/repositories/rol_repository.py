@@ -8,8 +8,11 @@ def buscar_por_id(db: Session, id_rol: int) -> Rol | None:
     return db.get(Rol, id_rol)
 
 
-def buscar_por_nombre(db: Session, nombre: str) -> Rol | None:
-    return db.scalar(select(Rol).where(Rol.nombre == nombre))
+def buscar_por_nombre(db: Session, nombre: str, *, bloquear: bool = False) -> Rol | None:
+    consulta = select(Rol).where(Rol.nombre == nombre)
+    if bloquear:
+        consulta = consulta.with_for_update().execution_options(populate_existing=True)
+    return db.scalar(consulta)
 
 
 def listar(db: Session) -> list[Rol]:

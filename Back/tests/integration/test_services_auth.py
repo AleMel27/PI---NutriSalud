@@ -14,6 +14,8 @@ from app.schemas.auth import CambioPasswordRequest, LoginRequest
 from app.schemas.usuario import UsuarioCreate
 from app.services import auth_service, usuario_service
 
+from tests.integration.rbac_datos import actor_admin, roles_rbac
+
 
 @pytest.fixture(autouse=True)
 def jwt_ficticio(monkeypatch):
@@ -22,10 +24,10 @@ def jwt_ficticio(monkeypatch):
 
 
 @pytest.fixture
-def cuenta(db, datos):
+def cuenta(db, datos, actor_admin):
     entrada = UsuarioCreate(id_rol=datos.catalogos.rol, nombres="Cuenta", apellidos="Sintética",
                             correo=f"svc-{datos.marca}@example.com", nombre_usuario=f"svc-{datos.marca}", password="abcdef")
-    respuesta = usuario_service.registrar(db, entrada, actor=datos.usuario)
+    respuesta = usuario_service.registrar(db, entrada, actor=actor_admin)
     return respuesta
 
 
@@ -46,12 +48,12 @@ def test_registro_login_token_ultimo_acceso_y_auditoria(db, datos, cuenta, motor
 
 
 @pytest.mark.parametrize("caso", ["ausente", "inactivo", "incorrecta"])
-def test_login_rechazado_sin_auditoria(db, datos, cuenta, caso):
+def test_login_rechazado_sin_auditoria(db, datos, cuenta, caso, actor_admin):
     nombre, password = cuenta.nombre_usuario, "abcdef"
     if caso == "ausente":
         nombre = f"ausente-{datos.marca}"
     elif caso == "inactivo":
-        usuario_service.desactivar(db, cuenta.id_usuario, actor=datos.usuario)
+        usuario_service.desactivar(db, cuenta.id_usuario, actor=actor_admin)
     else:
         password = "incorrecta"
     with pytest.raises(AppError) as error:

@@ -1,10 +1,12 @@
 import re
 
+from sqlalchemy import inspect
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core import security
 from app.core.exceptions import AppError
+from app.models.enums import RolNombre
 from app.models.usuario import Usuario
 from app.repositories import rol_repository, usuario_repository
 from app.schemas.auditoria import AuditoriaCreateInterna
@@ -15,11 +17,40 @@ from app.services import auditoria_service
 from app.utils.paginacion import calcular_offset, construir_paginacion
 
 
-def _obtener(db: Session, id_usuario: int) -> Usuario:
-    usuario = usuario_repository.buscar_por_id(db, id_usuario)
+def _obtener(db: Session, id_usuario: int, *, bloquear: bool = False) -> Usuario:
+    if bloquear:
+        usuario = usuario_repository.buscar_por_id(db, id_usuario, bloquear=True)
+    else:
+        usuario = usuario_repository.buscar_por_id(db, id_usuario)
     if usuario is None:
         raise AppError(404, "El usuario no fue encontrado", "USUARIO_NO_ENCONTRADO")
     return usuario
+
+
+def _autorizar_administrador(db: Session, actor: Usuario):
+    estado = inspect(actor, raiseerr=False)
+    if estado is None or estado.session is not db or not estado.persistent:
+        raise AppError(403, "No tiene permisos para realizar esta operación", "ACCESO_DENEGADO")
+    # Siempre rol común antes que usuarios; identity no carga atributos expirados.
+    administrador = rol_repository.buscar_por_nombre(db, RolNombre.ADMINISTRADOR, bloquear=True)
+    if administrador is None or administrador.nombre != RolNombre.ADMINISTRADOR:
+        raise AppError(403, "No tiene permisos para realizar esta operación", "ACCESO_DENEGADO")
+    actual = usuario_repository.buscar_por_id(db, estado.identity[0], bloquear=True)
+    if actual is None or not actual.activo or actual.id_rol != administrador.id_rol:
+        raise AppError(403, "No tiene permisos para realizar esta operación", "ACCESO_DENEGADO")
+    return administrador, actual
+
+
+def _proteger_administracion(db: Session, usuario: Usuario, actor: Usuario,
+                            id_administrador: int, nuevo_rol: int, activo: bool) -> None:
+    if usuario.id_usuario == actor.id_usuario:
+        if not activo:
+            raise AppError(403, "No puede desactivar su propia cuenta", "AUTODESACTIVACION_NO_PERMITIDA")
+        if nuevo_rol != usuario.id_rol:
+            raise AppError(403, "No puede modificar su propio rol", "CAMBIO_ROL_PROPIO_NO_PERMITIDO")
+    if usuario.activo and usuario.id_rol == id_administrador and (not activo or nuevo_rol != id_administrador):
+        if usuario_repository.buscar_otro_administrador_activo(db, id_administrador, usuario.id_usuario) is None:
+            raise AppError(409, "Debe existir al menos un administrador activo", "ULTIMO_ADMINISTRADOR")
 
 
 def _duplicado(error: IntegrityError) -> AppError | None:
@@ -59,6 +90,7 @@ def listar(db: Session, filtros: UsuarioFiltros, params: PaginacionParams) -> Re
 
 def registrar(db: Session, datos: UsuarioCreate, *, actor: Usuario) -> UsuarioResponse:
     try:
+        _, actor = _autorizar_administrador(db, actor)
         rol = rol_repository.buscar_por_id(db, datos.id_rol)
         if rol is None:
             raise AppError(404, "El rol seleccionado no existe", "ROL_NO_ENCONTRADO")
@@ -86,12 +118,15 @@ def registrar(db: Session, datos: UsuarioCreate, *, actor: Usuario) -> UsuarioRe
 
 def actualizar(db: Session, id_usuario: int, datos: UsuarioUpdate, *, actor: Usuario) -> UsuarioResponse:
     try:
-        usuario = _obtener(db, id_usuario)
+        administrador, actor = _autorizar_administrador(db, actor)
+        usuario = actor if id_usuario == actor.id_usuario else _obtener(db, id_usuario, bloquear=True)
         cambios = datos.model_dump(exclude_unset=True)
         if not cambios:
-            return UsuarioResponse.model_validate(usuario)
-        # Releer bajo bloqueo evita aplicar una modificación sobre estado obsoleto.
-        db.refresh(usuario, with_for_update=True)
+            respuesta = UsuarioResponse.model_validate(usuario)
+            db.rollback()
+            return respuesta
+        _proteger_administracion(db, usuario, actor, administrador.id_rol,
+                                cambios.get("id_rol", usuario.id_rol), cambios.get("activo", usuario.activo))
         if "id_rol" in cambios:
             rol = rol_repository.buscar_por_id(db, datos.id_rol)
             if rol is None:
@@ -129,8 +164,9 @@ def actualizar(db: Session, id_usuario: int, datos: UsuarioUpdate, *, actor: Usu
 
 def _cambiar_estado(db: Session, id_usuario: int, activo: bool, actor: Usuario) -> UsuarioResponse:
     try:
-        usuario = _obtener(db, id_usuario)
-        db.refresh(usuario, with_for_update=True)
+        administrador, actor = _autorizar_administrador(db, actor)
+        usuario = actor if id_usuario == actor.id_usuario else _obtener(db, id_usuario, bloquear=True)
+        _proteger_administracion(db, usuario, actor, administrador.id_rol, usuario.id_rol, activo)
         if usuario.activo == activo:
             if activo:
                 raise AppError(409, "El usuario ya se encuentra activo", "USUARIO_YA_ACTIVO")

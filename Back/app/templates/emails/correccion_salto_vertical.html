@@ -1,0 +1,10 @@
+{% extends "_resultado_base.html" %}
+{% set titulo = "Actualización: Evaluación de salto vertical" %}
+{% set actualizacion = true %}
+{% block valores %}
+<tr><th scope="row" style="padding:12px 8px;border-bottom:1px solid #e2e8f0;text-align:left;font-weight:normal;">Peso</th><td style="padding:12px 8px;border-bottom:1px solid #e2e8f0;text-align:right;font-weight:bold;">{{ peso }} kg</td></tr>
+<tr><th scope="row" style="padding:12px 8px;border-bottom:1px solid #e2e8f0;text-align:left;font-weight:normal;">Alcance de pie</th><td style="padding:12px 8px;border-bottom:1px solid #e2e8f0;text-align:right;font-weight:bold;">{{ alcance_pie }} cm</td></tr>
+<tr><th scope="row" style="padding:12px 8px;border-bottom:1px solid #e2e8f0;text-align:left;font-weight:normal;">Alcance en salto</th><td style="padding:12px 8px;border-bottom:1px solid #e2e8f0;text-align:right;font-weight:bold;">{{ alcance_salto }} cm</td></tr>
+<tr><th scope="row" style="padding:12px 8px;border-bottom:1px solid #e2e8f0;text-align:left;font-weight:normal;">Altura de salto</th><td style="padding:12px 8px;border-bottom:1px solid #e2e8f0;text-align:right;font-weight:bold;">{{ altura }} cm</td></tr>
+<tr><th scope="row" style="padding:12px 8px;border-bottom:1px solid #e2e8f0;text-align:left;font-weight:normal;">Potencia pico estimada (Sayers)</th><td style="padding:12px 8px;border-bottom:1px solid #e2e8f0;text-align:right;font-weight:bold;">{{ potencia }} W</td></tr>
+{% endblock %}

@@ -59,6 +59,9 @@ class Settings(BaseSettings):
     MAIL_MAX_RETRIES: PositiveInt = 3
     MAIL_RETRY_INTERVAL_SECONDS: PositiveInt = 60
     MAIL_NOTIFICATION_TARGET_SECONDS: PositiveInt = 300
+    MAIL_RESERVATION_TIMEOUT_SECONDS: PositiveInt = 120
+    MAIL_SEND_TIMEOUT_SECONDS: PositiveInt = 30
+    MAIL_WORKER_POLL_INTERVAL_SECONDS: PositiveInt = 5
     # Verificación de correo
     EMAIL_VERIFICATION_SECRET_KEY: SecretStr = Field(default="", repr=False)
     EMAIL_VERIFICATION_CODE_LENGTH: int = Field(default=6, ge=6, le=6)

@@ -24,7 +24,7 @@ def iniciar_sesion(db: Session, datos: LoginRequest) -> AuthResponse:
             hash_actual = _HASH_FICTICIO
         coincide = security.verify_password(datos.password, hash_actual)
         if usuario is None or not coincide or not usuario.activo:
-            raise AppError(401, "Usuario o contraseña incorrectos", "CREDENCIALES_INVALIDAS")
+            raise AppError(401, "Usuario o contraseña incorrectos", "CREDENCIALES_INVALIDAS", headers={"WWW-Authenticate": "Bearer"})
         token = security.create_access_token(usuario.id_usuario)
         usuario.ultimo_acceso = ahora_peru().replace(tzinfo=None, microsecond=0)
         usuario_repository.actualizar(db, usuario)
@@ -44,7 +44,7 @@ def cambiar_password(db: Session, usuario: Usuario, datos: CambioPasswordRequest
     try:
         db.refresh(usuario, with_for_update=True)
         if not usuario.activo:
-            raise AppError(401, "Se requiere autenticación", "NO_AUTENTICADO")
+            raise AppError(401, "Se requiere autenticación", "NO_AUTENTICADO", headers={"WWW-Authenticate": "Bearer"})
         if not security.verify_password(datos.password_actual, usuario.password_hash):
             raise AppError(400, "La contraseña actual es incorrecta", "PASSWORD_ACTUAL_INCORRECTA")
         if datos.password_actual.get_secret_value() == datos.password_nuevo.get_secret_value():

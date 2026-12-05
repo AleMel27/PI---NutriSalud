@@ -2,7 +2,7 @@
 
 Sistema de Gestión y Monitoreo de Evaluaciones de Salud Ocupacional y Nutricional. Proyecto Integrador del **Grupo 05 de Cibertec**.
 
-El backend cuenta con **13 modelos SQLAlchemy, 58 contratos Pydantic de dominio, 10 DTO complementarios, 13 repositories implementados y 1564 pruebas unitarias + 88 de integración satisfactorias (1652 en total)**. La infraestructura FastAPI, configuración, conexión síncrona a MySQL, sesiones, endpoints de comprobación y utilidades bcrypt/JWT están implementados. Los services internos de autenticación, roles, usuarios y auditoría están implementados; routers, dependencies de identidad/permisos, demás operaciones de negocio, cálculos y correos siguen pendientes.
+El backend cuenta con **13 modelos SQLAlchemy, 69 contratos Pydantic (68 anteriores y un resumen de estado sin datos médicos), 13 repositories implementados y 2039 pruebas unitarias + 307 de integración satisfactorias (2346 en total)**. La infraestructura FastAPI, configuración, conexión síncrona a MySQL, sesiones, endpoints de comprobación y utilidades bcrypt/JWT están implementados. Los once services internos de autenticación, roles, usuarios, auditoría, empresas, trabajadores, OTP, autorización médica y evaluaciones comunes/IMC/salto están implementados; las dependencias de autenticación/RBAC y la protección administrativa están implementadas. Las utilidades Decimal y la consulta de clasificación IMC están implementadas. Routers, datos iniciales, alcances definitivos de consultas y procesamiento/envío de notificaciones siguen pendientes.
 
 NutriSalud busca reemplazar registros dispersos en documentos y hojas de cálculo por gestión de trabajadores, evaluaciones, historiales y comunicación automática. El alcance académico es la validación en un ambiente de pruebas, sin puesta en producción definitiva.
 
@@ -25,20 +25,22 @@ Arquitectura: `Router → Service → Repository → SQLAlchemy ORM → MySQL`. 
 | Directorio | Estado y responsabilidad |
 | --- | --- |
 | `app/models/` | 13 entidades, enumeraciones y relaciones bidireccionales implementadas |
-| `app/schemas/` | 58 contratos de dominio y 10 DTO complementarios de filtros, paginación y respuestas; dashboard/reporte pendientes |
+| `app/schemas/` | 69 contratos: dominio, filtros, paginación, respuestas y resumen de estado médico; dashboard/reporte pendientes |
 | `app/core/database.py` | Una Base compartida; engine y sesiones síncronos diferidos, comprobación de conexión y cierre del pool |
 | `app/core/config.py` | Settings centralizado con validación, secretos protegidos y URL estructurada |
-| `app/core/security.py` | Hash/verificación bcrypt y JWT; login en auth_service; autorización HTTP pendiente |
+| `app/core/security.py` | Hash/verificación bcrypt y JWT; autenticación/RBAC en dependencies; routers de negocio pendientes |
 | `app/core/exceptions.py` | AppError independiente de HTTP/BD |
 | `app/utils/paginacion.py` | Offset, total de páginas y construcción de resultados con DTO públicos |
 | `app/utils/respuestas.py` | Sobres JSON satisfactorios y de error, sin serializadores propios |
+| `app/utils/calculos.py` | IMC, altura y estimación de potencia Sayers con Decimal y ROUND_HALF_UP |
 | `app/main.py` | FastAPI, lifespan, CORS, endpoints y cuatro manejadores globales seguros |
 | `app/repositories/` | 13 repositories ORM síncronos; dashboard permanece vacío |
-| `app/services/` | Auth, rol, usuario y auditoría implementados; otros services pendientes |
+| `app/services/` | Once services: auth, rol, usuario, auditoría, empresa, trabajador, OTP, autorización médica y evaluaciones comunes/IMC/salto; procesamiento de notificaciones pendiente |
+| `app/dependencies/` | Usuario actual desde Bearer/JWT y MySQL; exigencia parametrizada de roles oficiales |
 | `app/routers/` | Preparación; sin endpoints de negocio |
-| `app/templates/emails/` | Archivos vacíos para verificación, resultados y correcciones |
+| `app/templates/emails/` | Verificación OTP implementada con autoescape Jinja2; resultados/correcciones pendientes |
 | `tests/unit/` | Pruebas de dominio, infraestructura, seguridad, respuestas y 13 repositories; sin MySQL |
-| `tests/integration/` | 88 casos MySQL reales: 69 de persistencia y 19 nuevos de services; datos exclusivos de nutrisalud_test_db |
+| `tests/integration/` | 307 casos MySQL reales: persistencia, services, RBAC, atomicidad y concurrencia; datos exclusivos de nutrisalud_test_db |
 
 ## Modelo de datos: 13 tablas
 
@@ -81,9 +83,9 @@ El esquema se administra manualmente y el ORM utilizará tablas existentes. El D
 
 Se usa Decimal, sin NaN/Infinity, booleanos ni redondeo silencioso; se rechaza escala excesiva incluso si los decimales excedentes son ceros. El salto debe superar el alcance de pie, con diferencia positiva de hasta 150 cm. Un alcance parcial requiere fusión con lo persistido y revalidación completa en el futuro servicio.
 
-Son límites técnicos preliminares de API que deben validarse con el área médica antes del uso real. No se agregan como CHECK nuevos donde no figuran en el DDL. La potencia conserva valores con signo; la política para estimaciones negativas de Sayers sigue pendiente médica.
+Son límites técnicos preliminares de API que deben validarse con el área médica antes del uso real. No se agregan como CHECK nuevos donde no figuran en el DDL. Los contratos/columnas conservan su capacidad con signo. La utilidad de Sayers ahora rechaza una potencia final menor o igual a cero con 422/ERROR_VALIDACION, según la regla aprobada para esta etapa; no cambia modelos ni schemas.
 
-Fórmulas previstas, todavía sin implementar: `IMC = peso_kg / talla_m²`; `altura = alcance_salto - alcance_pie`; `potencia = 60.7 × altura + 45.3 × peso - 2055`. Clasificación y redondeo se resolverán en servicios con criterios médicos aprobados.
+Fórmulas implementadas en `app/utils/calculos.py`: `IMC = peso_kg / talla_m²`; `altura_cm = alcance_salto_cm - alcance_pie_cm`; `potencia_W = 60.7 × altura_cm + 45.3 × peso_kg - 2055`. Decimal con precisión local 28, sin float ni cuantización intermedia; ROUND_HALF_UP al resultado con dos, uno y dos decimales respectivamente. El caller entrega mediciones previamente validadas por los schemas existentes. La clasificación consulta MySQL usando el IMC ya redondeado que se almacenará y mostrará.
 
 ### Zona horaria
 
@@ -93,27 +95,27 @@ DATETIME representa hora operacional peruana sin zona ni microsegundos. Se recha
 
 ## Verificación del correo mediante código
 
-Contratos separados para solicitar, confirmar, reenviar, crear internamente, actualizar estado y responder. Código de **seis dígitos ASCII en texto**, permite `012345`, protegido con SecretStr. Hash interno hexadecimal de 64 caracteres, protegido, persistido como CHAR(64) ascii/ascii_bin; no exponer código/hash en respuestas ni auditoría/logs. Generación y HMAC aún pendientes.
+Contratos separados para solicitar, confirmar, reenviar, crear internamente, actualizar estado y responder. Código de **seis dígitos ASCII en texto**, permite `012345`, protegido con SecretStr. Hash interno hexadecimal de 64 caracteres, protegido, persistido como CHAR(64) ascii/ascii_bin; no exponer código/hash en respuestas ni auditoría/logs. Generación mediante `secrets.randbelow`, HMAC-SHA256 y comparación con `hmac.compare_digest` implementados; el HMAC vincula trabajador, correo e ID único de solicitud.
 
-Estados persistidos: `PENDIENTE → VERIFICADO / EXPIRADO / CANCELADO / BLOQUEADO`. Los cuatro destinos son terminales para un código; reenviar genera otro registro. Pydantic valida fechas y coherencia, mientras transiciones, expiración efectiva y consumo requieren servicios.
+Estados persistidos: `PENDIENTE → VERIFICADO / EXPIRADO / CANCELADO / BLOQUEADO`. Los cuatro destinos son terminales para un código; reenviar genera otro registro. Pydantic valida fechas y coherencia; el service comprueba las transiciones, persiste expiración e intentos fallidos y coordina el consumo único con MySQL.
 
-Previsión configurable: 10 minutos, 5 intentos por código, 60 segundos entre solicitudes y 5 solicitudes/hora; clave HMAC independiente de JWT. Pendientes: generación segura, comparación constante, invalidación del código anterior, transacciones y concurrencia. La dirección debe coincidir con el correo actual del trabajador. Verificar acceso no sustituye su identificación.
+Políticas implementadas y configurables: 10 minutos, 5 intentos por código, 60 segundos entre solicitudes y 5 solicitudes/hora; clave HMAC independiente de JWT. La cuota se persiste por trabajador e incluye estados terminales y correos anteriores; cambiar correo no la reinicia. Solicitar o reenviar cancela los pendientes sustituidos, sin reactivar estados terminales. La dirección debe coincidir con el correo actual del trabajador. Verificar acceso no sustituye su identificación.
 
-Trabajador puede existir sin correo verificado. Las entradas públicas no pueden fijar `correo_verificado`, su fecha ni identificadores internos. Cambiar correo invalidará la verificación anterior en una transacción; se exigirá confirmación antes de registrar evaluaciones con envío automático y antes de enviar información de salud.
+Trabajador puede existir sin correo verificado. Las entradas públicas no pueden fijar `correo_verificado`, su fecha ni identificadores internos. trabajador_service.actualizar ya invalida la verificación y cancela las solicitudes pendientes del correo anterior en una transacción; se exigirá confirmación antes de registrar evaluaciones con envío automático y antes de enviar información de salud.
 
 ## Autorización médica para salto vertical
 
-Solo se almacenan `AUTORIZADO` y `NO_AUTORIZADO`. Las consultas pueden representar `PENDIENTE` (sin decisión), `AUTORIZADO` (última decisión vigente), `NO_AUTORIZADO` (última decisión desfavorable) y `VENCIDO` (alcanzó vencimiento). Los estados derivados se calcularán en servicios, no se agregan al ENUM MySQL.
+Solo se almacenan `AUTORIZADO` y `NO_AUTORIZADO`. Las consultas pueden representar `PENDIENTE` (sin decisión), `AUTORIZADO` (última decisión vigente), `NO_AUTORIZADO` (última decisión desfavorable) y `VENCIDO` (alcanzó vencimiento). El service calcula los estados derivados, sin agregarlos al ENUM MySQL.
 
 Cada decisión crea un registro independiente; no se sobrescribe el historial. Observación obligatoria de 1 a 500 caracteres, no blanca. NO_AUTORIZADO no admite vencimiento; AUTORIZADO puede omitirlo o vencer después de la decisión. El cliente no fija médico, PK ni fecha de decisión. No existe actualización pública de decisiones anteriores.
 
-Pendiente: obtener médico activo desde JWT, exigir MEDICO_OCUPACIONAL, trabajador activo, resolver última decisión por fecha_decision e id_autorizacion y auditarla. No recuperar autorización antigua ante una decisión posterior desfavorable ni aceptar autorización ausente, vencida o retroactiva. El servicio escogerá la autorización específica del mismo trabajador válida a fecha de prueba. **Esta autorización no condiciona IMC.**
+Implementado: actor médico activo obtenido del contexto autenticado, empresa/trabajador activos para registrar, última decisión por fecha_decision e id_autorizacion hasta el instante consultado y auditoría atómica sin observación. La fecha de decisión procede exclusivamente del servidor; cada decisión crea una fila nueva. El helper operativo exige autorización favorable vigente tanto actualmente como a la fecha evaluada y devuelve la entidad aplicable del mismo trabajador, sin commit independiente. Una fecha antigua no elude restricciones o vencimientos actuales. El service de salto integra este helper con las validaciones restantes y la transacción completa; el historial conserva su autorización vinculada. **Esta autorización no condiciona IMC.**
 
 ## Historial y corrección de evaluaciones
 
 Mediciones nuevas crean evaluaciones nuevas y conservan las anteriores. Una corrección corresponde a un error de registro y exige `motivo_correccion` de 1 a 500 caracteres y al menos un campo permitido suministrado. No permite alterar trabajador, tipo, responsable original, autorización histórica ni resultados calculados.
 
-Comparar si el cambio es efectivo requiere persistencia. Servicio futuro: identificar responsable, auditar valores anteriores/nuevos y motivo, recalcular, actualizar y crear notificación `CORRECCION` dentro de una transacción. El motivo no es columna de evaluación. Enviar corrección tras commit.
+Los services ya comparan cambios efectivos, comprueban propiedad del registro, fusionan parciales, recalculan y crean auditoría/notificación `CORRECCION` en una transacción. Sin cambios reales devuelven EVALUACION_SIN_CAMBIOS sin eventos nuevos. El motivo no es columna de evaluación. El envío de la corrección sigue pendiente, siempre después del commit.
 
 ## Notificaciones automáticas
 
@@ -129,13 +131,13 @@ Las futuras plantillas de resultados y correcciones incluirán siempre:
 
 > Los resultados de esta evaluación tienen carácter informativo y preventivo, y no constituyen un diagnóstico médico. Si tienes dudas, identificas resultados fuera de los rangos de referencia o presentas alguna molestia, te recomendamos consultar con un profesional médico de NutriSalud para recibir una orientación personalizada.
 
-No hay diagnósticos ni tratamientos automáticos. Las plantillas HTML y el servicio de correo siguen sin implementar.
+No hay diagnósticos ni tratamientos automáticos. Las plantillas de resultados/correcciones y su ejecutor siguen pendientes; la función reutilizable de correo y la plantilla OTP están implementadas.
 
 ## Configuración del entorno y seguridad
 
 [.env.example](.env.example) conserva aplicación, servidor, MySQL/pool, JWT, CORS, SMTP, notificaciones, paginación, logs y base de pruebas. Agrega zona horaria y parámetros de verificación con secretos vacíos. `MAIL_MAX_RETRIES=3` conserva su nombre y documenta tres intentos totales. STARTTLS y SSL/TLS no deben activarse simultáneamente.
 
-`Settings` lee `.env` en UTF-8 mediante una ruta absoluta relativa a la raíz del backend. Las variables del sistema tienen prioridad; `get_settings()` conserva la configuración con `lru_cache`, sin releerla por solicitud. Se añadieron únicamente las ocho variables V2 faltantes al `.env` local, conservando todas las configuraciones y credenciales existentes. `.env` permanece ignorado por Git. No publicar credenciales, secretos ni datos médicos reales. El login interno está implementado; dependencies y autorización HTTP permanecen pendientes.
+`Settings` lee `.env` en UTF-8 mediante una ruta absoluta relativa a la raíz del backend. Las variables del sistema tienen prioridad; `get_settings()` conserva la configuración con `lru_cache`, sin releerla por solicitud. Se añadieron únicamente las ocho variables V2 faltantes al `.env` local, conservando todas las configuraciones y credenciales existentes. `.env` permanece ignorado por Git. No publicar credenciales, secretos ni datos médicos reales. El login interno y las dependencias de autenticación/RBAC están implementados; routers y permisos restantes propuestos permanecen pendientes.
 
 SecretStr enmascara representaciones y serialización de secretos; no protege un acceso deliberado a get_secret_value(). Los errores textuales ocultan entradas, pero `ValidationError.errors()` puede contenerlas: sanear futuras respuestas y logs. La auditoría valida JSON y rechaza claves sensibles conocidas y marcadores, pero requiere una futura lista de datos permitidos.
 
@@ -186,7 +188,7 @@ Este comando utiliza `APP_HOST` y `APP_PORT` de Settings. Para los valores local
 
 CORS usa los orígenes configurados: actualmente solo `http://localhost:4200`, con credenciales. `CORS_ORIGINS` se lee exclusivamente como lista JSON mediante Pydantic Settings; desde Python se proporciona una lista. No se interpretan cadenas separadas por comas ni se validan manualmente las URLs de esta configuración interna. Se rechazan comodines con credenciales y CORSMiddleware aplica su comparación de orígenes. El usuario debe configurar orígenes exactos autorizados; no se agregan orígenes automáticamente. Se habilitan GET, POST, PUT, PATCH, DELETE y OPTIONS y headers Authorization, Content-Type y Accept. CORS controla acceso desde navegadores; la autenticación sigue pendiente.
 
-Settings valida textos obligatorios, entorno, puertos, pool, prefijo API, paginación, logs, zonas oficiales y límites temporales/verificación de seis dígitos. Los tipos/restricciones nativos sustituyen validadores manuales. API_PREFIX conserva su valor, requiere barra inicial y excluye espacios/query/fragmentos mediante Field; no se normalizan espacios ni se rechazan dobles barras internas. La ruta health elimina únicamente las barras finales del prefijo al construirse. SMTP exige servidor/remitente al habilitarse y credenciales si MAIL_USE_CREDENTIALS=True; STARTTLS y SSL/TLS son excluyentes. `MAIL_ENABLED=False` permite credenciales SMTP vacías y no se envía correo. La clave JWT local se generó una sola vez con secrets al encontrarla vacía; no se regenera al iniciar. Las operaciones JWT exigen HS256 y una clave no blanca de al menos 32 bytes UTF-8. HMAC de verificación puede seguir vacío. Las credenciales TEST_DB_* son obligatorias para integración y permanecen configuradas localmente, sin fallback a credenciales principales.
+Settings valida textos obligatorios, entorno, puertos, pool, prefijo API, paginación, logs, zonas oficiales y límites temporales/verificación de seis dígitos. Los tipos/restricciones nativos sustituyen validadores manuales. API_PREFIX conserva su valor, requiere barra inicial y excluye espacios/query/fragmentos mediante Field; no se normalizan espacios ni se rechazan dobles barras internas. La ruta health elimina únicamente las barras finales del prefijo al construirse. SMTP exige servidor/remitente al habilitarse y credenciales si MAIL_USE_CREDENTIALS=True; STARTTLS y SSL/TLS son excluyentes. `MAIL_ENABLED=False` permite credenciales SMTP vacías y no se envía correo. La clave JWT local se generó una sola vez con secrets al encontrarla vacía; no se regenera al iniciar. Las operaciones JWT exigen HS256 y una clave no blanca de al menos 32 bytes UTF-8. La clave OTP existente es válida e independiente de JWT y se conserva exclusivamente en .env, sin regeneración al iniciar; las operaciones OTP rechazan una clave vacía, corta o igual a JWT. Las credenciales TEST_DB_* son obligatorias para integración y permanecen configuradas localmente, sin fallback a credenciales principales.
 
 `URL.create` construye la URL mysql+pymysql sin concatenar credenciales, admitiendo caracteres especiales. Contraseñas y claves se representan con SecretStr y se excluyen de repr. No imprimir objetos de configuración ni URL completas.
 
@@ -205,19 +207,20 @@ Inicio real de Uvicorn y las cinco URLs anteriores verificados correctamente; he
 ## Pruebas y continuación
 
 ```powershell
-.\.venv\Scripts\python.exe -B -m pytest tests/unit/ -q -p no:cacheprovider
-.\.venv\Scripts\python.exe -B -m pytest tests/unit/ --cov=app.models --cov=app.schemas --cov=app.core.config --cov=app.core.database --cov=app.core.security --cov=app.core.exceptions --cov=app.utils.respuestas --cov=app.utils.paginacion --cov=app.main --cov=app.repositories --cov-branch --cov-report=term-missing --cov-report=html -p no:cacheprovider
+.\.venv\Scripts\python.exe -m pytest tests/unit/ -q
+.\.venv\Scripts\python.exe -m pytest tests/integration/ -q
+.\.venv\Scripts\python.exe -m pytest tests/ -q --cov=app --cov-branch --cov-report=term-missing --cov-report=html --cov-report=json:.pytest_cache/nutri-evaluaciones-coverage.json
 ```
 
-Resultado actual: **1564 unitarias + 88 de integración = 1652 satisfactorias, 0 fallidas y 0 omitidas**. Se conservan las 1569 anteriores y se añaden 83 (64 unitarias y 19 de integración) para los cuatro services. Las unitarias funcionan sin MySQL y los casos nuevos usan configuraciones/datos ficticios.
+Resultado actual tras services de evaluaciones (03/12/2026): **2039 unitarias + 307 de integración = 2346 satisfactorias; 0 fallidas, errores, omitidas o xfail finales**. Las 2188 identidades anteriores se conservaron; se añadieron 101 unitarias y 57 de integración. Duraciones: 16.81 s unitarias, 32.61 s integración y 51.95 s conjuntas con cobertura.
 
-Cobertura actual: **1568/1570 líneas (99.87 %) y 257/258 ramas (99.61 %)**, combinada 99.84 %. Services: **199/199 líneas y 56/56 ramas, 100 %**; repositories: **310/310 líneas y 50/50 ramas, 100 %**; DTO/paginación conservan el 100 %. Persisten dos líneas y una rama históricas y 54 exclusiones predeterminadas, sin skips/xfails o exclusiones nuevas. HTML: htmlcov/index.html; detalle: .pytest_cache/nutri-services-coverage.json y nutri-services-all.xml.
+Cobertura general de `app`: **2560/2562 líneas (99.92 %) y 517/518 ramas (99.81 %)**; combinada 99.90 %. Los tres services nuevos: **274/274 líneas y 54/54 ramas, 100 %**. Sus tres repositories: **98/98 líneas y 28/28 ramas, 100 %**. Persisten las dos líneas/una rama históricas de `_common.py`/`auditoria.py` y 54 exclusiones predeterminadas. Sin nuevos skips, xfails o exclusiones. HTML: `htmlcov/index.html`; JSON: `.pytest_cache/nutri-evaluaciones-coverage.json`; XML: `nutri-evaluaciones-unit.xml`, `nutri-evaluaciones-integration.xml` y `nutri-evaluaciones-all.xml` en `.pytest_cache/`. Los módulos vacíos no representan funcionalidades implementadas.
 
 El marcador tests/unit/schemas/__init__.py continúa distinguiendo los módulos homónimos de schemas y utils. No hacen falta nuevas opciones de importación ni cambios de configuración de Pytest.
 
 La suite emite una advertencia de deprecación de Starlette por el TestClient con HTTPX instalado. No es un fallo; no se instalaron dependencias ni se ocultó la advertencia. Se conservan requirements.txt y el entorno virtual.
 
-La auditoría de repositories queda formalmente cerrada con sus dos correcciones aprobadas. Los DTO, filtros, paginación y pruebas fundamentales de integración están implementados; los cuatro services internos están implementados; siguen pendientes las políticas de administración y su integración con dependencies y routers mediante tareas autorizadas, manteniendo el código minimalista. Continúan pendientes la integración HTTP de identidad/autorización, cálculos, SMTP, ejecutor de notificaciones, dashboard y reportes. No se anticipan esas implementaciones ni se realizan commits/push.
+La auditoría de repositories queda formalmente cerrada con sus dos correcciones aprobadas. Los DTO, filtros, paginación y pruebas fundamentales de integración están implementados; los ocho services internos están implementados; las nueve reglas de seguridad ya están aprobadas y la protección administrativa está implementada; siguen pendientes los routers y los permisos restantes propuestos, manteniendo el código minimalista. Continúan pendientes la integración HTTP de identidad/autorización y alcances definitivos, configuración real autorizada de SMTP, ejecutor de notificaciones, dashboard y reportes. No se anticipan esas implementaciones ni se realizan commits/push.
 
 
 ## Respuestas JSON y excepciones
@@ -521,7 +524,7 @@ Los listados grandes reciben offset=0/limit=10; el service validará y pasará e
 |---|---:|---|---:|---|
 | auditoria | 4 | Registro/ID; historial por usuario, acción, entidad, identificador y fechas; conteo | 8 | 100 % / 100 % |
 | autorizacion_salto_vertical | 4 | Registro/ID, última con hasta opcional e historial; incluye decisiones negativas | 13 | 100 % / 100 % |
-| clasificacion_imc | 2 | ID y listado por orden/ID; límites candidatos pendientes | 5 | 100 % / sin ramas |
+| clasificacion_imc | 3 | ID, listado y resolución por IMC redondeado con detección de solapamiento | 10 | 100 % / sin ramas |
 | empresa | 6 | ID/RUC, búsqueda razón social/RUC y activo; listado, conteo y persistencia | 19 | 100 % / 100 % |
 | evaluacion_imc | 3 | Detalle por evaluación, registro y corrección con clasificación ORM ya resuelta | 9 | 100 % / sin ramas |
 | evaluacion | 5 | Registro/ID, trabajador/tipo/empresa/fechas, historial/conteo y correcciones de cabecera | 10 | 100 % / 100 % |
@@ -593,7 +596,7 @@ Los sobres son compatibles con respuesta_exitosa/respuesta_error y se parametriz
 
 Se conservan las correcciones IMC/usuario, los repositories, índices, pool, REPEATABLE-READ y expire_on_commit=True. No se instalaron dependencias ni se modificó MySQL. SQLAlchemy/MySQL resuelven filtros, paginación, conteos y agregaciones simples; Decimal conserva precisión individual. NumPy y Pandas se reservan para cálculo masivo/estadística y análisis tabular complejos cuando se justifiquen; antes de incorporarlos habrá que comprobar compatibilidad con Python 3.14.7 y registrar sus versiones autorizadas en requirements.txt. No se instalan en esta etapa.
 
-Código minimalista, directo y profesional: capacidades nativas, sin sobreingeniería ni anticipar services o routers. Las pruebas fundamentales de integración ya están implementadas. Concurrencia de reglas de negocio, permisos y clasificación IMC siguen pendientes según el contexto.
+Código minimalista, directo y profesional: capacidades nativas, sin sobreingeniería ni anticipar services o routers. Las pruebas fundamentales de integración ya están implementadas. La integración de las utilidades y clasificación en los futuros services de evaluaciones sigue pendiente según el contexto.
 
 
 ## Integración de repositories con MySQL — etapa previa
@@ -626,7 +629,7 @@ Limpieza y conservación de datos previos verificadas, incluido el diagnóstico 
 La suite debe ejecutarse sin otras ejecuciones simultáneas que modifiquen las mismas bases. El finally limpia errores normales, no garantiza recuperación tras terminar forzosamente el proceso o perder la conexión durante limpieza. No se probaron carga representativa, deadlocks ni concurrencia de reglas de negocio/SMTP; no hay servicios ni workers implementados. En aquella etapa no se instalaron dependencias ni se implementaron services o routers. La etapa de services se documenta a continuación. Se conserva SQLAlchemy/MySQL para persistencia y agregaciones simples, Decimal para precisión individual y NumPy/Pandas para análisis futuro justificado.
 
 
-## Services internos de autenticación, roles, usuarios y auditoría
+## Services internos de autenticación, roles, usuarios y auditoría — antecedente
 
 Cuatro archivos implementados, **256 líneas físicas**, sin alterar modelos, 68 DTO, repositories, infraestructura o credenciales:
 
@@ -662,3 +665,276 @@ FastAPI inició y cerró normalmente en 127.0.0.1:8000: raíz, health, Swagger, 
 Para reproducir la cobertura, añadir a los módulos existentes: --cov=app.services.auth_service --cov=app.services.rol_service --cov=app.services.usuario_service --cov=app.services.auditoria_service. Se mantienen los comandos habituales de pytest para tests/unit/, tests/integration/ y tests/.
 
 No se instalaron dependencias ni se implementaron services de empresas/trabajadores, routers o dependencies. Se conserva código minimalista y la preferencia SQLAlchemy/MySQL para persistencia/agregaciones simples, Decimal para precisión individual y Pandas/NumPy solo para trabajo analítico futuro justificado.
+
+
+## Autenticación, RBAC y protección administrativa actuales
+
+Etapa del 30/11/2026. Esta sección actualiza las políticas que figuraban pendientes en el antecedente de services. Se utilizan exclusivamente ADMINISTRADOR, MEDICO_OCUPACIONAL y EVALUADOR, identificados por su nombre oficial; no por IDs fijos ni claims de rol del JWT.
+
+Reglas aprobadas:
+
+1. Solo el administrador activo gestiona cuentas (registro, actualización, roles y activación/desactivación).
+2. No puede desactivar su propia cuenta.
+3. Debe conservarse al menos un administrador activo, también ante operaciones concurrentes.
+4. No puede cambiar su propio rol; enviar el mismo rol actual no es un cambio efectivo.
+5. El rol actual procede de MySQL, sin confiar en Angular ni en el JWT para permisos.
+6. Una cuenta desactivada pierde acceso desde las siguientes solicitudes, aunque el token no haya expirado.
+7. Cada usuario cambia únicamente su propia contraseña, verificando la actual.
+8. Solo el médico ocupacional autoriza/restringe salto vertical (regla documentada; service médico pendiente).
+9. El evaluador corrige solo evaluaciones registradas por él, según evaluacion.id_usuario_registro; el médico actúa dentro del alcance autorizado (regla documentada; services de evaluación pendientes).
+
+obtener_usuario_actual(request, credenciales, db) usa HTTPBearer(auto_error=False), decode_access_token y una consulta con rol precargado y password_hash diferido. Devuelve Usuario vinculado a la misma Session de la solicitud. requerir_roles(*roles: RolNombre | str) valida nombres mediante el enum y devuelve la dependencia parametrizada; sin roles permitidos deniega por defecto. No acepta IDs como permisos ni concede un permiso universal al administrador. Los usuarios no se cachean entre solicitudes.
+
+Sin credenciales: 401/NO_AUTENTICADO. Cabecera malformada, JWT inválido/expirado o cuenta inexistente/inactiva: 401/TOKEN_INVALIDO. Todos incluyen WWW-Authenticate: Bearer. Configuración criptográfica inválida es error interno, no token inválido del cliente. AppError admite headers opcionales compatibles con sus tres argumentos anteriores y main los conserva, sin cambiar el JSON.
+
+Las escrituras de usuario comprueban también permisos dentro del service: entidad actor persistente de la misma sesión, bloqueo de la fila del rol ADMINISTRADOR por nombre, relectura bloqueante del actor actual, obtención bloqueante del objetivo (si es distinto) y comprobación bloqueante de otro administrador activo cuando disminuya el conjunto. El último paso selecciona como máximo un ID, sin COUNT consistente antiguo ni hashes. Todas las rutas administrativas, incluido UsuarioUpdate con activo/id_rol y las actualizaciones vacías, pasan por el mismo mecanismo. Un no-op libera los locks mediante rollback después de materializar el DTO.
+
+Orden: rol común → actor → objetivo → otro administrador necesario → modificación/auditoría → commit o rollback. Los invocantes no deben adquirir antes locks de usuario y luego entrar en administración. Login y contraseña solo bloquean su usuario y no solicitan después el rol coordinador; dos pruebas intercaladas verificaron que terminan sin ciclos nuevos. La coordinación es de MySQL y funciona entre procesos; no hay mutex Python, tablas nuevas, Redis o cambios de aislamiento.
+
+Errores añadidos: 403/AUTODESACTIVACION_NO_PERMITIDA, 403/CAMBIO_ROL_PROPIO_NO_PERMITIDO y 409/ULTIMO_ADMINISTRADOR. Se añade al catálogo 403/EVALUACION_AJENA para el futuro service de evaluación. La denegación administrativa usa 403/ACCESO_DENEGADO y conserva los conflictos/ausencias previos. La prioridad de los errores propios es 403; la guardia 409 es defensiva y se comprueba con unitarias, sin afirmar que se haya provocado en MySQL un estado imposible con un actor activo distinto y ya bloqueado.
+
+La matriz de módulos restantes es **propuesta**, no aprobación automática. Su versión completa está en la sección 35 de context-proyect.md.
+
+| Funcionalidad | Administrador | Médico | Evaluador |
+| --- | --- | --- | --- |
+| Login | Sí | Sí | Sí |
+| Consultar perfil propio | Sí | Sí | Sí |
+| Cambiar contraseña propia | Sí | Sí | Sí |
+| Gestionar usuarios | Sí | No | No |
+| Consultar roles | Sí | No | No |
+| Consultar auditoría | Sí | No | No |
+| Gestionar empresas | Sí | No | No |
+| Consultar empresas | Sí | Sí | Sí |
+| Registrar trabajadores | Sí | No | Sí |
+| Actualizar trabajadores | Sí | No | Sí |
+| Consultar trabajadores | Sí | Sí | Sí |
+| Activar/desactivar trabajadores | Sí | No | No |
+| Gestionar verificación de correo | Sí | No | Sí |
+| Registrar IMC | No | Sí | Sí |
+| Registrar salto vertical | No | Sí | Sí |
+| Autorizar/restringir salto vertical | No | Sí | No |
+| Corregir evaluaciones | No | Según permisos | Solo propias |
+| Consultar evaluaciones | Alcance pendiente | Según permisos | Alcance pendiente |
+| Consultar historial médico detallado | No | Sí | No |
+| Eliminar evaluaciones | No | No | No |
+| Consultar dashboard | Sí | Sí | Alcance pendiente |
+| Consultar notificaciones | Alcance pendiente | Sí | Alcance pendiente |
+| Solicitar reenvíos | Sí | No | Alcance pendiente |
+| Generar reportes | Alcance pendiente | Sí | Alcance pendiente |
+ Consultas de auditoría/roles, empresas, trabajadores, evaluaciones, dashboard, notificaciones y reportes necesitan completar los alcances y routers correspondientes. No se implementaron servicios médicos, evaluaciones o endpoints de negocio.
+
+Verificación final: **1621 unitarias en 12.92 s; 100 de integración en 17.10 s; 1721 conjuntas con cobertura en 35.27 s**, sin fallos/omisiones. Las 1652 identidades previas de casos se conservaron. Se mantiene la advertencia Starlette/HTTPX.
+
+Autenticación + rol requieren **1 SELECT**, sin hash y sin segunda consulta para RBAC, incluso al solicitar la autenticación directamente y a través del gate en la misma petición. Los listados internos de usuario/auditoría mantienen **2 SELECT**; autenticar el endpoint es un coste separado. Se comprobaron cambios de rol/desactivación posteriores al token y rechazo de un ID arbitrario en el body de contraseña con 422 saneado.
+
+Tres carreras aisladas con exactamente dos administradores activos —desactivación cruzada, cambio de rol cruzado y combinación— dejaron **uno activo y una sola auditoría**. El perdedor releyó su estado/rol y recibió 403. Los datos de prueba comprueban antes que no haya otros administradores activos; si los hubiera, el escenario falla de forma explícita sin tocar esos datos, en lugar de aparentar una prueba aislada.
+
+FastAPI inició/cerró correctamente en 127.0.0.1:8000; raíz, health, Swagger, ReDoc, OpenAPI y CORS respondieron correctamente. nutrisalud_db permanece intacta y con 0 roles/usuarios: bootstrap inicial pendiente, sin cuentas predeterminadas. La limpieza conservó datos previos y dejó 0 conexiones prestadas. JWT previos a un cambio de contraseña siguen válidos hasta expirar, siempre sujetos al usuario activo y a sus permisos actuales. No hay revocación inmediata implementada.
+
+No se modificaron los 13 modelos, 68 contratos, DDL, índices, configuración, credenciales o dependencias. Se mantiene código minimalista y las decisiones de SQLAlchemy/MySQL, Decimal y uso futuro justificado de Pandas/NumPy.
+
+
+## Services de empresas y trabajadores — antecedente del 30/11/2026
+
+Implementados empresa_service.py (145 líneas físicas, siete funciones públicas y cinco auxiliares) y trabajador_service.py (175 líneas, siete públicas y seis auxiliares). Reutilizan los 68 DTO, paginación, auditoría y verificador de roles existentes. Sin nuevos routers ni servicios OTP, HMAC, correo o evaluaciones.
+
+### Política provisional de permisos
+
+Pendiente de confirmación definitiva antes de exponer routers. No amplía los permisos anteriores de otros módulos.
+
+| Operación | ADMINISTRADOR | MEDICO_OCUPACIONAL | EVALUADOR |
+| --- | --- | --- | --- |
+| Consultar empresas/trabajadores | Sí | Sí | Sí |
+| Registrar/actualizar empresas | Sí | No | No |
+| Activar/desactivar empresas | Sí | No | No |
+| Registrar/actualizar trabajadores | Sí | No | Sí |
+| Activar/desactivar trabajadores | Sí | No | No |
+| Eliminar físicamente | No | No | No |
+
+Las escrituras exigen actor persistente de la misma Session, obtenido de un contexto autenticado. Se relee con FOR UPDATE/populate_existing, hash diferido y rol recargado. Se reutiliza requerir_roles sin modificar dependencies. El helper compartido de ambos módulos evita duplicar esa comprobación; no toma el bloqueo global del rol administrador. Las consultas internas siguen el estilo de los services previos: los futuros routers deberán exigir identidad autenticada y el alcance permitido.
+
+| Funciones | Entradas además de db | Retorno |
+| --- | --- | --- |
+| empresa.buscar_por_id / buscar_por_ruc | ID / RUC exacto | EmpresaResponse |
+| trabajador.buscar_por_id / buscar_por_documento | ID / tipo_documento y numero_documento | TrabajadorResponse |
+| listar en ambos | Filtros específicos, PaginacionParams | RespuestaPaginada del DTO público |
+| registrar en ambos | Schema Create; actor keyword-only | DTO público |
+| actualizar en ambos | ID, schema Update; actor keyword-only | DTO público |
+| activar / desactivar en ambos | ID; actor keyword-only | DTO público |
+
+Las asignaciones de actualización son explícitas, respetan NULL y omisiones y auditan solo nombres de campos efectivamente cambiados. Un no-op devuelve el DTO y hace rollback para liberar locks sin auditoría ficticia. Las escrituras confirman datos y auditoría conjuntamente, materializan el DTO antes del commit y lo devuelven solo tras éxito. Un fallo revierte la unidad completa. Únicamente 1062 de uq_empresa_ruc/uq_trabajador_documento se convierte en la duplicidad correspondiente; otros errores se propagan tras rollback.
+
+Desactivar una empresa conserva trabajadores y sus estados individuales/historiales. Reactivarla no activa trabajadores. Registrar un trabajador y activar uno existente requieren empresa activa; la edición de sus datos personales y su desactivación no producen cascadas ni requieren activar la empresa. El evaluador no puede cambiar activo por actualización general. Documento usa la UNIQUE compuesta, correo del trabajador no es único y la fusión de un documento parcial reutiliza la validación existente; si el par completo es inválido produce 422/ERROR_VALIDACION seguro.
+
+**Transferencias pendientes:** se rechaza con 403/ACCESO_DENEGADO un id_empresa diferente mediante TrabajadorUpdate; el mismo ID no constituye cambio. No hay política histórica aprobada suficiente: evaluacion solo referencia trabajador y sus filtros por empresa usan la asociación actual. Una transferencia reinterpretaría reportes anteriores. No se modificaron schema/DDL ni se inventó empresa histórica.
+
+Cambiar realmente el correo normalizado por el contrato existente pone correo_verificado=False y fecha_verificacion_correo=None y cancela solo PENDIENTE del trabajador/correo anterior. Los estados terminales, intentos, hashes, fechas y otros correos permanecen intactos. Reenviar el mismo correo normalizado no reinicia verificación. No se normaliza adicionalmente la parte local ni se genera/envía código. La cancelación ORM usa synchronize_session="fetch" para mantener coherentes las instancias precargadas, sin recuperar todo el historial.
+
+Orden de bloqueo: **actor → empresa → trabajador → verificaciones**. Para conocer la empresa se realiza una lectura inicial del trabajador; después de bloquear empresa se relee el trabajador con populate_existing. El cambio de asociación externo que invalide esa coordinación se rechaza. Las escrituras actuales de trabajadores se serializan por empresa; esta elección sencilla sacrifica paralelismo por empresa y no equivale a bloquear una tabla. El futuro OTP deberá coordinar primero trabajador y después sus verificaciones; si necesita empresa, adquirirla antes. No invertir este orden ni entrar con cambios/locks ajenos. No se cambian RR, pool, índices o expire_on_commit; los bloqueos no detectan formularios obsoletos sin control de versiones.
+
+Repositories: buscar_por_id de empresa/trabajador añade bloquear=False compatible con la interfaz anterior; True fuerza lectura actual bloqueante. verificacion_correo.cancelar_pendientes(db, id_trabajador, correo_destino) retorna filas afectadas mediante UPDATE ORM acotado y sincronizado; no decide otros flujos, confirma, revierte ni cierra sesiones.
+
+Verificación real: páginas 1/10/50 de ambos listados, dos SELECT cada una y cero adicionales al serializar; autorización interna, dos SELECT separados (usuario bloqueado sin hash + rol), sin bloqueo del catálogo. Las cinco pruebas concurrentes cubren UNIQUE de RUC/documento, ambos órdenes de empresa-desactivación/alta de trabajador y cambios de correo sobre datos precargados. Un ganador y conflicto específico en UNIQUE; registro antes de desactivación se conserva, registro posterior se rechaza; correos se aplican en orden, cancelan pendientes correspondientes y conservan campos omitidos. Fallos reales de auditoría 1048 revierten altas y cambio de correo con cancelación. Las instancias de verificación ya cargadas se sincronizan antes de commit.
+
+134 casos nuevos: empresa 51 unitarios, trabajador 52, consultas bloqueantes/cancelación cuatro, integración funcional/consultas 22 y concurrencia cinco. Se verificaron las 1721 identidades anteriores en el XML final, sin adaptar ni eliminar casos. Integración confirma conservación de ambas bases, limpieza de filas propias y cero conexiones prestadas; AUTO_INCREMENT puede avanzar, sin DDL para restaurarlo. FastAPI inició/cerró en 127.0.0.1:8000; raíz, health real, Swagger, ReDoc, OpenAPI y CORS satisfactorios. La advertencia Starlette/HTTPX se conserva.
+
+Pendientes: confirmación definitiva de permisos, transferencia con historial empresarial, routers y flujo OTP con bloqueos compatibles. No hay control de versiones de formularios, revocación inmediata de JWT o garantía universal de ausencia de deadlocks/estrés. MySQL/SQLAlchemy para persistencia y agregaciones simples, Decimal individual, NumPy/Pandas solo para análisis masivo justificado; sin nuevas dependencias. DDL, datos principales, credenciales, modelos y DTO se conservan.
+
+
+## Verificación OTP — cierre de recuperación, 03/12/2026
+
+La sesión interrumpida ya había implementado el servicio, criptografía, correo, plantilla, autorización compartida y pruebas OTP. Se conservaron sus fuentes de producción y se completó la verificación conjunta y documentación. Esta sesión añadió dos pruebas de transporte SMTP simulado y cinco de atomicidad/cuota; no reimplementó componentes terminados.
+
+| Archivo / funciones | Comportamiento vigente |
+| --- | --- |
+| `app/services/verificacion_correo_service.py`: solicitar, reenviar, confirmar | Actor activo ADMINISTRADOR/EVALUADOR; médico denegado. Empresa/trabajador activos y correo actual. Confirmación y verificación del trabajador atómicas con auditoría; intentos incorrectos y expiración se confirman antes de devolver error. |
+| `app/utils/otp.py` | Seis dígitos con ceros iniciales; HMAC-SHA256 sobre contexto inequívoco; solo hash persistido; comparación constante. |
+| `app/utils/autorizacion.py`, `integridad.py` | Autorización interna independiente de FastAPI y traducción de UNIQUE compartidas por empresas/trabajadores. Lectura actual de actor/rol en un SELECT, sin hash y sin tomar el coordinador administrativo. |
+| `app/repositories/verificacion_correo_repository.py` | Última solicitud bloqueante, IDs acotados de ventana horaria y cancelación por IDs actuales solo PENDIENTE. Sin commit propio. |
+| `app/utils/correo.py`: configurar_correo, enviar_correo | FastAPI-Mail/Jinja2 existentes; SMTP después del commit, sin sesión ORM ni locks durante el envío. Errores saneados. |
+| `app/templates/emails/verificacion_correo.html` | Identidad, nombre escapado, código destacado, vencimiento y aviso; diseño adaptable, sin documentos o datos médicos. |
+
+Orden de bloqueo de negocio: **actor → empresa → trabajador → solicitudes**. La cuota usa lectura actual bajo REPEATABLE-READ y ventana móvil `(ahora - 1 hora, ahora]` con precisión de segundos, independiente del correo y estado. La cancelación obtiene IDs con FOR UPDATE y sincroniza solo ellos con `evaluate`, evitando actualizar en memoria filas terminales excluidas por una lectura actual aunque hubiese un snapshot anterior. Sustituye el mecanismo `fetch` del antecedente de empresas/trabajadores. La autorización administrativa conserva su coordinador y sus protecciones.
+
+El helper de correo síncrono se llama desde un worker de AnyIO (por ejemplo un endpoint `def` de FastAPI); devuelve al event loop únicamente el envío asíncrono mediante `from_thread.run`. No pasarle la Session ni ejecutar directamente SQL síncrono dentro de un endpoint `async def`. Fuera de ese worker se rechaza el envío; no se crean loops/hilos auxiliares ni reintentos implícitos.
+
+Si SMTP falla tras el commit, la compensación bloquea y cancela exclusivamente el ID emitido si continúa PENDIENTE, con auditoría atómica; conserva estados terminales, solicitudes posteriores, historial y cuota, y devuelve 503/CORREO_NO_DISPONIBLE. Si también falla la persistencia de compensación, hace rollback y propaga el fallo de base; no puede garantizar una cancelación sin MySQL disponible. No se reintenta automáticamente un envío de resultado ambiguo ni se garantiza entrega/lectura o recuperación ante terminación forzosa entre commit y SMTP.
+
+Se verificaron ocho escenarios concurrentes OTP: límite simultáneo, confirmaciones correctas/incorrectas, ambos órdenes de confirmación con cambio de correo y reenvío, y cuota sobre snapshot anterior. Otras tres pruebas comprueban autorización actual tras cambio externo de rol y compatibilidad con el coordinador administrativo. Fallos MySQL 1048 de auditoría revierten solicitud, confirmación, intentos, reenvío, expiración, bloqueo y compensación según cada caso. SMTP simulado demuestra aceptación/rechazo esperado y autoescape sin enviar mensajes reales. No son pruebas de estrés ni una garantía universal contra deadlocks.
+
+FastAPI real: raíz, health/MySQL, Swagger, ReDoc, OpenAPI y preflight Angular HTTP 200; 404/405 conservados. Servidor temporal propio cerrado con lifespan y engine liberado. Las fixtures verificaron contenido/metadatos previos de ambas bases, limpieza de sintéticos y cero conexiones prestadas. Se conservan modelos, 68 DTO, DDL, índices, infraestructura, dependencias, configuración privada y pruebas anteriores. Clave OTP existente preservada; **MAIL_ENABLED=False**. Activar SMTP real y exponer routers quedan fuera de esta etapa. No hubo migraciones, instalaciones, commits o push.
+
+
+## Autorización médica para salto — cierre de su etapa, 03/12/2026
+
+`app/services/autorizacion_salto_vertical_service.py` contiene 158 líneas físicas, cuatro funciones principales y cuatro auxiliares pequeños. Reutiliza autorización compartida, schemas, repositories, auditoría y offset existentes. El repository pasa de 30 a 38 líneas con flags compatibles de lectura actual y diferimiento de observación. El usuario autorizó expresamente añadir seis líneas del DTO `AutorizacionSaltoVerticalEstadoResumen`; los cinco contratos médicos anteriores se conservan intactos y el nuevo se importa directamente de su módulo.
+
+| Función | Contrato y permisos |
+| --- | --- |
+| `registrar(db, datos, *, actor)` | Solo médico activo; crea decisión AUTORIZADO/NO_AUTORIZADO con médico del actor y fecha peruana del servidor. Empresa/trabajador activos; no exige correo verificado. DTO completo solo tras commit de decisión/auditoría. |
+| `consultar_estado(db, id_trabajador, *, actor, hasta=None)` | Consulta histórica o actual con una sola decisión aplicable. Médico recibe estado y última decisión completa; administrador/evaluador únicamente id_trabajador y estado. Sin observación en la proyección SQL no médica. |
+| `historial(db, id_trabajador, params, *, actor)` | Solo médico; AutorizacionSaltoVerticalHistorial, página ordenada en SQL. Vacío satisfactorio. El contrato no contiene totales: no se añade COUNT ni paginación de listas en Python. |
+| `exigir_vigente(db, id_trabajador, fecha_evaluacion, *, actor)` | Médico/evaluador según matriz clínica previa; empresa/trabajador activos. Devuelve ORM de la misma sesión y conserva locks para la futura evaluación. No confirma, revierte, audita ni cierra por separado. El invocante debe confirmar su unidad completa o hacer rollback ante todo rechazo/error. |
+
+Orden: **actor → empresa → trabajador → decisiones**; última decisión e historial del service usan FOR UPDATE/populate_existing para lecturas actuales bajo RR después de coordinar. Las consultas de estado/historial materializan DTO y hacen rollback de lectura para liberar locks, sin commit ficticio; se invocan como unidades independientes, sin cambios ajenos pendientes. Para componer una futura escritura se utiliza el helper, no esas consultas públicas. No se toman tablas completas, cambia aislamiento o añade otro coordinador. La protección administrativa existente se conserva.
+
+Estados: sin decisión hasta la referencia → PENDIENTE; última NO_AUTORIZADO → NO_AUTORIZADO; última AUTORIZADO con vencimiento alcanzado → VENCIDO; restante → AUTORIZADO. El desempate es por ID descendente; nunca se rescata una autorización antigua al vencer la última. PENDIENTE/VENCIDO se devuelven satisfactoriamente en consultas y no se persisten.
+
+El helper exige autorización actualmente y a la fecha evaluada. Una restricción o vencimiento actual bloquea la operación aunque se elija una fecha antigua. A esa fecha también debe existir autorización favorable vigente. Una renovación favorable posterior no introduce un rechazo adicional por cambio de ID: se devuelve la decisión aplicable a la fecha evaluada del mismo trabajador. Durante esa etapa no se añadió una prohibición general de fechas futuras de evaluación; el helper comprueba vigencia también a esa fecha. La nueva etapa matemática aprueba expresamente que el futuro service de evaluación rechace fechas futuras antes de utilizarlo. Esto no permite decisiones médicas futuras/retroactivas desde el service: registrar siempre fija ahora.
+
+| Operación con sesión nueva | SELECT de aplicación | Serialización adicional |
+| --- | ---: | ---: |
+| Registrar decisión | 4 | 0 |
+| Consultar estado (cualquier rol) | 5 | 0 |
+| Historial, tamaños de datos 0/1/10 con página limitada | 5 | 0 |
+| Exigir vigente al instante actual | 5 | No devuelve DTO; ORM vinculado |
+| Exigir vigente a otra fecha | 6 | Dos consultas temporales necesarias |
+
+Las cifras excluyen carga inicial del actor, fixtures, configuración DBAPI y diagnóstico. No hay N+1 ni refresh posterior al commit. El helper difiere observación con raiseload; su entidad no debe reutilizarse como respuesta detallada.
+
+Nuevos tests: `tests/unit/services/test_autorizacion_salto_vertical_service.py` (64), `tests/unit/repositories/test_autorizacion_actual.py` (6), `tests/integration/test_autorizacion_medica_service.py` (44), `tests/integration/test_concurrencia_autorizacion_medica.py` (9), con fixture nueva `tests/integration/medica_datos.py` que reutiliza las protecciones existentes. No se modificaron pruebas anteriores ni fixtures generales.
+
+Nueve escenarios concurrentes acotados verifican dos decisiones simultáneas y ambos órdenes de decisión frente a desactivación de trabajador/empresa o cambio de rol/activo del médico usando usuario_service real. Los resultados respetan un orden transaccional válido, con historial y auditorías correspondientes. Un fallo MySQL real 1048 en auditoría revierte únicamente la decisión nueva; los fallos de commit se comprueban unitariamente. No son pruebas de estrés ni de concurrencia con registro real de salto: ese escenario queda pendiente para el siguiente módulo.
+
+FastAPI real: raíz, health con MySQL, Swagger, ReDoc, OpenAPI y CORS HTTP 200; 404/405 conservados y servidor propio cerrado con engine liberado. Las suites verificaron datos/metadatos previos de ambas bases, limpieza de sintéticos y cero conexiones prestadas. DDL, modelos, índices, infraestructura, entorno, dependencias, otros services, routers y plantillas permanecen intactos. MAIL_ENABLED=False. Sin migraciones, tablas nuevas, correos reales, commits o push. La matriz de consultas sigue siendo provisional antes de exponer routers; no queda bloqueado trabajo de este alcance. La próxima etapa será cálculos y services de evaluaciones, con la carrera de autorización/registro real todavía por comprobar allí.
+
+
+## Utilidades matemáticas y clasificación IMC — cierre de su etapa, 03/12/2026
+
+`app/utils/calculos.py` tiene 31 líneas físicas, tres funciones matemáticas y un guard pequeño de tipo/finitud. `calcular_imc`, `calcular_altura_salto` y `calcular_potencia` reciben y devuelven Decimal. No repiten límites/escala/reglas cruzadas ya validados por los schemas; rechazan directamente bool, float y valores no finitos. No son endpoints para entradas sin validar. El contexto de precisión 28 es local y no cambia el del invocante. La potencia es una estimación: la compatibilidad del protocolo físico con Sayers debe validarse antes del uso clínico. No hay clasificación de rendimiento de salto.
+
+Resultados verificados: IMC para 50/75/85/100/115/130 kg con 1.75 m → 16.33/24.49/27.76/32.65/37.55/42.45. Extremos físicos → 3.20 y 300.00. Altura 260.0−220.0 → 40.0 cm, con 0.1 y 150.0 como extremos. Potencias 75 kg/40 cm → 3770.50 W; 80/50 → 4604.00 W; 90/60 → 5664.00 W; máximo físico 300/150 → 20640.00 W. **Corrección aritmética del ejemplo inicial: 60 kg/30 cm produce 2484.00 W, no 1773.00 W**, al aplicar la fórmula indicada. Salidas no positivas se rechazan sin abs ni truncamiento a cero.
+
+`clasificacion_imc_repository.buscar_por_imc(db, imc)` añade una consulta ORM, mínimo <= IMC < máximo, LIMIT 2 y one_or_none. Devuelve entidad/None; rangos solapados producen MultipleResultsFound nativo, sin seleccionar arbitrariamente la primera fila. No confirma, revierte ni cierra sesiones. El futuro service debe mapear tanto ausencia como ambigüedad a **409/CLASIFICACION_NO_DISPONIBLE**. El repository pasa de 13 a 23 líneas; las interfaces buscar_por_id/listar se conservan. No se codifican categorías/rangos en producción ni se agrega administración del catálogo.
+
+### Catálogo propuesto para carga manual posterior
+
+No se insertó en nutrisalud_db. Referencias para adultos sujetas a validación médica:
+
+| nombre | imc_minimo inclusivo | imc_maximo exclusivo | orden |
+| --- | ---: | ---: | ---: |
+| Bajo peso | 0.00 | 18.50 | 1 |
+| Peso normal | 18.50 | 25.00 | 2 |
+| Sobrepeso | 25.00 | 30.00 | 3 |
+| Obesidad grado I | 30.00 | 35.00 | 4 |
+| Obesidad grado II | 35.00 | 40.00 | 5 |
+| Obesidad grado III | 40.00 | 999.99 | 6 |
+
+Los seis nombres son distintos y caben en VARCHAR(40); orden 1–6 cabe en TINYINT UNSIGNED. Límites compatibles con DECIMAL(5,2) y CHECK mínimo < máximo. Intervalos contiguos, sin huecos/solapamientos en [0.00,999.99) y cubren todo IMC calculable con las mediciones aprobadas [3.20,300.00]. **999.99 es capacidad técnica y extremo exclusivo, sin interpretación clínica**: no coincide; 999.98 sí pertenece al último intervalo. No se cambia el DDL para representar 1000.00. La capacidad estructural con signo de los DTO no amplía el dominio físico de estos cálculos.
+
+Se clasifica el IMC redondeado, igual al que se almacenará/mostrará: 73.98/2.00²=18.495 → 18.50 → Peso normal; 99.98/2.00²=24.995 → 25.00 → Sobrepeso. Se probaron igualmente los cruces de 30.00, 35.00 y 40.00. No clasificar raw y mostrar otra categoría después de redondear.
+
+Pruebas nuevas: `tests/unit/utils/test_calculos.py` (56), `tests/unit/repositories/test_clasificacion_imc_resolucion.py` (5), `tests/integration/test_calculos_clasificacion.py` (31), con `tests/calculos_datos.py` y `tests/integration/imc_calculo_datos.py`. La fixture usa transacción propia del caso e IDs/nombres sintéticos; un criterio ORM por IDs propios en esa Session aísla los rangos de las clasificaciones ficticias ajenas. Se retira siempre el listener y se hace rollback; no se eliminan/modifican filas ajenas ni se altera la consulta de producción. La prueba de solapamiento incluye la fila adicional propia y usa resultados MySQL reales.
+
+MySQL: **un SELECT por resolución**, incluidas ausencia y ambigüedad, sin COUNT adicional ni N+1. CAST con los tipos físicos existentes conserva valores/escala Decimal de IMC/altura/potencia; los resultados construyen los Response existentes sin lecturas de serialización. No se insertaron evaluaciones, detalles ni notificaciones en estas pruebas nuevas. Las suites generales conservaron ambas bases y datos previos, limpiaron sintéticos y liberaron conexiones. FastAPI real respondió correctamente y cerró su servidor propio/engine. MAIL_ENABLED=False permanece intacto.
+
+### Reglas aprobadas al cerrar cálculos (antecedente)
+
+Al cerrar cálculos estas reglas estaban documentadas sin sus flujos. La sección siguiente registra su implementación en evaluaciones; las utilidades solas no la sustituían:
+
+- FastAPI calcula los resultados definitivos; Angular solo ofrece vista previa. **No permitir evaluaciones futuras**, nueva regla expresa que sustituye la ausencia anterior de restricción de servicio; no se modifican ahora los schemas ni el helper médico.
+- Empresa/trabajador activos y correo verificado; salto requiere autorización médica vigente, IMC no requiere autorización específica de salto.
+- Cabecera, detalle, auditoría y notificación PENDIENTE se confirman en una misma transacción. SMTP ocurre después de commit.
+- Nueva medición crea registro independiente. Una corrección exige motivo y recálculo; un evaluador solo corrige evaluaciones propias.
+- Conservar la autorización histórica vinculada al salto. El futuro service controla rollback ante rechazo de exigir_vigente(), que conserva transacción/bloqueos.
+
+La carrera de decisión médica con registro real de salto permanece pendiente hasta implementar ese service. No se anticipan evaluaciones, routers, resultados, dashboard o cargas iniciales. Pendientes externos de esta etapa: validación médica de referencias/protocolo y carga manual autorizada del catálogo. Sin cambios en modelos, 69 contratos, DDL, índices, infraestructura, entorno, otros repositories o services; sin instalaciones, migraciones, tablas nuevas, escrituras principales, correos reales, commits o push. Próxima etapa: services de evaluaciones IMC y salto vertical.
+
+
+## Services de evaluaciones — estado vigente, 03/12/2026
+
+| Archivo | Líneas físicas | Funciones públicas / auxiliares |
+| --- | ---: | ---: |
+| `app/services/evaluacion_service.py` | 138 | 4 / 7 |
+| `app/services/evaluacion_imc_service.py` | 116 | 3 / 3 |
+| `app/services/evaluacion_salto_vertical_service.py` | 121 | 3 / 2 |
+| Total | 375 | 10 / 12 |
+
+Los repositories de cabecera/IMC/salto tienen 69/37/35 líneas físicas (+29 en total), con flags compatibles para FOR UPDATE/populate_existing y proyección de observaciones. El de cabecera incorpora un criterio interno de propietario para página/conteo; no es un filtro de Angular ni cambia los 69 DTO. Las llamadas anteriores conservan defaults/comportamiento. No se añadieron modelos, índices, infraestructura o clases/frameworks de servicio.
+
+| Interfaz | Retorno / finalidad |
+| --- | --- |
+| `evaluacion.buscar_por_id(db, id_evaluacion, *, actor)` | EvaluacionResponse |
+| `evaluacion.listar(db, filtros, params, *, actor)` | RespuestaPaginada[EvaluacionResponse], mismos filtros en lista/conteo |
+| `evaluacion.historial(db, id_trabajador, params, *, actor)` | Listado paginado del trabajador; vacío satisfactorio, sin otra consulta de existencia |
+| `evaluacion.resolver_tipo(db, codigo)` | TipoEvaluacion por código oficial; uso interno, sin IDs fijos |
+| `imc/salto.registrar(db, datos, *, actor)` | DTO de detalle completo, después del commit |
+| `imc/salto.buscar_por_id(db, id_evaluacion, *, actor)` | DTO de detalle con cargas escalares necesarias |
+| `imc/salto.corregir(db, id_evaluacion, datos, *, actor)` | Mismo ID con detalle recalculado y notificación CORRECCION |
+
+Registro exige actor activo MEDICO_OCUPACIONAL/EVALUADOR, empresa/trabajador activos, correo verificado, fecha no futura y edad >=18 a esa fecha. IMC no exige autorización de salto. Backend calcula IMC redondeado y resuelve clasificación; ausencia o solapamiento produce 409/CLASIFICACION_NO_DISPONIBLE. Tipo ausente/no canónico produce 500/ERROR_INTERNO seguro. Salto reutiliza exigir_vigente para autorización actual e histórica; mantiene id_autorizacion original, calcula altura/potencia estimada y rechaza resultado no positivo. No acepta responsables/resultados/autorización del cliente.
+
+La operación confirma **cabecera + detalle + auditoría + notificación RESULTADO/PENDIENTE** en un commit. Correcciones confirman cabecera permitida + detalle recalculado + auditoría de delta/motivo + notificación CORRECCION/PENDIENTE. DTO antes de commit y retorno solo después de éxito; cualquier error provoca rollback completo. No se llama SMTP ni se marca ENVIADO. Cada medición nueva es independiente. Los DTO se construyen con la cabecera conocida explícitamente: se evita una comprobación redundante del ORM sobre la relación uno-a-uno de un padre recién insertado.
+
+Orden de escritura: actor → empresa → trabajador → autorización cuando corresponde → evaluación → detalle → nuevas notificaciones. Lecturas de escritura actuales bajo REPEATABLE-READ, reemplazando snapshot/identity map previos. El helper médico ya coordina actor/empresa/trabajador; solo retorna la autorización. Se hace una relectura bloqueante adicional del trabajador para correo/nacimiento actuales, sin repetir autorización/empresa: un get normal podría volver al snapshot anterior si el identity map perdió su referencia débil. Es un lock propio ya retenido, sin inversión con nuevos recursos. No se modifica el service médico. Vigencia se decide al instante del helper después de coordinar; no se invalida retroactivamente por restricción/vencimiento posterior a esa decisión válida.
+
+Corrección combina únicamente campos suministrados con datos actuales bajo lock y valida el conjunto completo. Conserva trabajador/tipo/usuario original/IDs/autorización histórica. El evaluador solo corrige propias según id_usuario_registro real; administrador denegado; médico dentro del alcance clínico interno. Sin cambios efectivos → 400/EVALUACION_SIN_CAMBIOS sin auditoría/notificación. Se exigen actividad/correo verificado también para la unidad de corrección/notificación. No se pide autorización operativa nueva para corregir un salto pasado. Si cambia su fecha (permitido por DTO con motivo), debe seguir correspondiendo a la autorización original favorable/vigente y última aplicable a esa fecha, obtenida antes de bloquear evaluación/detalle. No se sustituye la FK para habilitar una fecha incompatible. Se revalida edad y no futuro.
+
+### Privacidad y políticas pendientes antes de routers
+
+Consultas internas conservadoras: MEDICO_OCUPACIONAL recibe información clínica; EVALUADOR solo propias y siempre observaciones=None, incluso en respuestas de escritura; ADMINISTRADOR denegado. Se difieren observaciones con raiseload en SQL no médico y no se leen para construir el DTO. No se cargan trabajadores, médicos, decisiones o notificaciones por elemento del listado. Este alcance es provisional y no aprueba acceso HTTP clínico definitivo.
+
+La auditoría de corrección selecciona delta de mediciones/resultados/clasificación/fecha y motivo. Decimal/fechas se conservan como strings; observaciones solo registran marcador de cambio, sin texto completo. No se duplican documentos/correos/entidades. **Estos eventos contienen datos clínicos y el futuro router de auditoría debe restringirlos: la autorización administrativa general anterior no concede su exposición a ADMINISTRADOR.** No se modificó auditoria_service; sus consultas internas no equivalen a permiso HTTP. El alcance definitivo de auditoría clínica requiere definición antes de exponerla.
+
+Las notificaciones anteriores se conservan intactas, incluso PENDIENTE, y se agrega CORRECCION con el correo actual verificado. El DDL guarda la referencia a la evaluación mutable, no una versión inmutable del contenido. **Antes de activar el procesador debe acordarse una política autorizada para RESULTADO/CORRECCION pendientes de una evaluación ya corregida.** No se puede afirmar que el pendiente anterior renderice el contenido original ni inventar sustitución/cancelación/versionado. El procesador deberá revalidar correo actual y verificación; un cambio de correo posterior no elimina este historial. No se implementan workers, reintentos, envíos o nuevos estados.
+
+### Evidencia final y límites
+
+| Operación, Session nueva | SELECT de aplicación |
+| --- | ---: |
+| Registro IMC | 7 |
+| Registro salto con fecha evaluada distinta de ahora | 9 |
+| Corrección IMC | 9 |
+| Corrección salto sin cambiar fecha | 8 |
+| Consulta de detalle | 2: autorización + lectura |
+| Lista/historial, tamaños 1/10/50 | 3: autorización + lista + conteo |
+
+Se excluyen carga inicial del actor, fixtures y diagnóstico DBAPI. Cero SELECT adicionales de serialización, sin N+1 o refresh después de commit. Las consultas de lectura son unidades independientes, materializan DTO y hacen rollback para liberar autorización; no deben invocarse con cambios ajenos pendientes. La relectura actual se exige en decisiones de escritura; las consultas ordinarias conservan la consistencia de su transacción RR.
+
+Pruebas nuevas: `tests/unit/services/test_evaluacion_services.py` (90), `tests/unit/repositories/test_evaluacion_queries.py` (11), `tests/integration/test_evaluaciones_service.py` (41), `tests/integration/test_concurrencia_evaluaciones.py` (16), con fixture `tests/integration/evaluaciones_datos.py`. Se adaptó solo la prueba previa de firmas de filtros para excluir los parámetros internos de acceso del repository, comprobando que no pertenecen al DTO público. Catálogos sintéticos válidos, aislados por IDs en las sesiones del caso/workers, sin modificar filas ajenas; limpieza de evaluación y sus FK/CASCADE antes de autoría/clasificación/cuentas sintéticas.
+
+Las **16 carreras** cubren ambos órdenes salto/restricción médica, vencimiento exacto mientras espera locks, ambos órdenes con desactivación de trabajador/empresa/cambio de correo, correcciones simultáneas IMC/salto que conservan campos omitidos y ambos órdenes del cambio de rol/activo del actor con el coordinador administrativo real. Se conservan saltos anteriores a una restricción y su autorización histórica. No se comparten sesiones ni se depende de sleep; eventos y límites de espera acotados. Un formulario obsoleto con valores explícitos puede sobrescribir otro: no hay versión/ETag ni garantía universal de ausencia de deadlocks/estrés.
+
+Fallo MySQL real 1048 de auditoría o notificación revierte las cuatro partes de registro/corrección; una Session independiente confirma ausencia de parcialidades y conservación de valores/notificaciones anteriores. Commit fallido comprobado unitariamente sin devolver éxito. Ambas bases conservaron datos/metadatos previos, sintéticos limpiados y conexiones prestadas=0. FastAPI real, health/MySQL, documentación, CORS y 404/405 verificados; servidor propio cerrado con engine liberado. Modelos, 69 DTO, DDL, índices, infraestructura, seguridad, entorno, otros services y plantillas intactos. MAIL_ENABLED=False; sin instalaciones, migraciones, catálogos principales, correos reales, commits o push.
+
+El registro real de salto frente a decisiones médicas, pendiente de la etapa anterior, queda ahora probado en estos escenarios acotados. Próximo módulo: procesamiento de notificaciones y envío automático, después de resolver política de pendientes corregidos y permisos definitivos. No se anticipó ese procesamiento.

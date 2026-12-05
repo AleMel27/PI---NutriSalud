@@ -81,7 +81,7 @@ def validar_estructura(connection):
         restricciones.c.CONSTRAINT_SCHEMA == connection.scalar(select(func.database())),
         restricciones.c.CONSTRAINT_TYPE == "CHECK",
     )).all()
-    assert len(activas) == 14 and all(valor == "YES" for valor in activas), "Los 14 CHECK deben estar habilitados"
+    assert len(activas) == 16 and all(valor == "YES" for valor in activas), "Los 16 CHECK deben estar habilitados"
     return reflejadas
 
 

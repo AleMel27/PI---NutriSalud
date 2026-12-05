@@ -1,7 +1,10 @@
 """Notificaciones internas: no exponer estos esquemas como entrada pública."""
+import re
 from typing import Self
-from pydantic import model_validator
-from app.models.enums import EstadoNotificacion, TipoNotificacion
+from pydantic import Field, SecretStr, field_validator, model_validator
+from app.schemas.evaluacion_imc import EvaluacionIMCResponse
+from app.schemas.evaluacion_salto_vertical import EvaluacionSaltoVerticalResponse
+from app.models.enums import EstadoNotificacion, TipoErrorNotificacion, TipoNotificacion
 from app.schemas._common import Entrada, Respuesta, IdBig, Correo, Texto150, Texto255, UIntTiny, Fecha
 
 
@@ -29,6 +32,27 @@ class NotificacionCorreoEstadoInterno(EstadoCorreoMixin, Entrada):
     intentos: UIntTiny
     mensaje_error: Texto255 | None = None
     fecha_envio: Fecha | None = None
+    fecha_ultimo_intento: Fecha | None = None
+    reserva_token: SecretStr | None = Field(default=None, repr=False, exclude=True)
+    tipo_error: TipoErrorNotificacion | None = None
+
+    @field_validator("reserva_token")
+    @classmethod
+    def validar_token(cls, value):
+        if value is not None and re.fullmatch(r"[0-9a-f]{32}", value.get_secret_value()) is None:
+            raise ValueError("Token de reserva interno no válido")
+        return value
+
+    @model_validator(mode="after")
+    def validar_reserva(self) -> Self:
+        if self.estado == EstadoNotificacion.PROCESANDO:
+            if self.reserva_token is None or self.fecha_ultimo_intento is None or self.intentos == 0:
+                raise ValueError("PROCESANDO requiere reserva, fecha e intento iniciado")
+        elif self.reserva_token is not None:
+            raise ValueError("Solo PROCESANDO admite reserva activa")
+        if self.tipo_error is not None and self.estado != EstadoNotificacion.ERROR:
+            raise ValueError("Solo ERROR admite tipo_error")
+        return self
 
 
 class NotificacionCorreoResponse(EstadoCorreoMixin, Respuesta):
@@ -42,3 +66,17 @@ class NotificacionCorreoResponse(EstadoCorreoMixin, Respuesta):
     mensaje_error: Texto255 | None
     fecha_creacion: Fecha
     fecha_envio: Fecha | None
+
+    fecha_ultimo_intento: Fecha | None = None
+
+
+class NotificacionReservaInterna(Entrada):
+    """Contexto privado y materializado; nunca utilizar como response_model HTTP."""
+    id_notificacion: IdBig
+    tipo: TipoNotificacion
+    asunto: Texto150
+    fecha_ultimo_intento: Fecha
+    reserva_token: SecretStr = Field(repr=False, exclude=True)
+    correo_destino: Correo = Field(repr=False, exclude=True)
+    nombre_trabajador: str = Field(repr=False, exclude=True)
+    resultado: EvaluacionIMCResponse | EvaluacionSaltoVerticalResponse = Field(repr=False, exclude=True)

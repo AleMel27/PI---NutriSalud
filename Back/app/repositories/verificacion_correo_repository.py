@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from app.models.enums import EstadoVerificacionCorreo
@@ -27,9 +27,12 @@ def _filtrar(consulta, id_trabajador: int, correo_destino: str | None):
     return consulta
 
 
-def obtener_ultima(db: Session, id_trabajador: int, *, correo_destino: str | None = None) -> VerificacionCorreo | None:
+def obtener_ultima(db: Session, id_trabajador: int, *, correo_destino: str | None = None,
+                   bloquear: bool = False) -> VerificacionCorreo | None:
     consulta = _filtrar(select(VerificacionCorreo), id_trabajador, correo_destino)
     consulta = consulta.order_by(VerificacionCorreo.fecha_creacion.desc(), VerificacionCorreo.id_verificacion.desc())
+    if bloquear:
+        consulta = consulta.with_for_update().execution_options(populate_existing=True)
     return db.scalar(consulta.limit(1))
 
 
@@ -55,3 +58,22 @@ def actualizar(db: Session, verificacion: VerificacionCorreo, *, estado: EstadoV
     verificacion.fecha_verificacion = fecha_verificacion
     db.flush()
     return verificacion
+
+
+def cancelar_pendientes(db: Session, id_trabajador: int, correo_destino: str | None = None) -> int:
+    consulta = _filtrar(select(VerificacionCorreo.id_verificacion), id_trabajador, correo_destino)
+    consulta = consulta.where(VerificacionCorreo.estado == EstadoVerificacionCorreo.PENDIENTE)
+    ids = db.scalars(consulta.order_by(VerificacionCorreo.id_verificacion).with_for_update()).all()
+    if not ids:
+        return 0
+    actualizacion = update(VerificacionCorreo).where(VerificacionCorreo.id_verificacion.in_(ids))
+    actualizacion = actualizacion.values(estado=EstadoVerificacionCorreo.CANCELADO)
+    return db.execute(actualizacion.execution_options(synchronize_session="evaluate")).rowcount
+
+
+def listar_ids_en_periodo(db: Session, id_trabajador: int, desde: datetime, hasta: datetime, limite: int) -> list[int]:
+    consulta = select(VerificacionCorreo.id_verificacion).where(
+        VerificacionCorreo.id_trabajador == id_trabajador,
+        VerificacionCorreo.fecha_creacion >= desde, VerificacionCorreo.fecha_creacion < hasta,
+    )
+    return db.scalars(consulta.order_by(VerificacionCorreo.id_verificacion).limit(limite).with_for_update()).all()

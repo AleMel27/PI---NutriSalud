@@ -9,7 +9,7 @@ from sqlalchemy.schema import CreateTable, CreateIndex
 from app.core.database import Base
 import app.models as models
 import app.schemas as schemas
-# Expectativas copiadas del DDL oficial; no se consulta ni ejecuta MySQL.
+# Expectativas V2, salvo notificacion_correo V3 aprobado y aún sin aplicación manual; no se ejecuta SQL.
 COLUMNAS = {'rol': {'id_rol': 'TINYINT UNSIGNED', 'nombre': 'VARCHAR(30)', 'descripcion': 'VARCHAR(150)'},
  'usuario': {'id_usuario': 'INTEGER UNSIGNED',
              'id_rol': 'TINYINT UNSIGNED',
@@ -110,7 +110,10 @@ COLUMNAS = {'rol': {'id_rol': 'TINYINT UNSIGNED', 'nombre': 'VARCHAR(30)', 'desc
                          'intentos': 'TINYINT UNSIGNED',
                          'mensaje_error': 'VARCHAR(255)',
                          'fecha_creacion': 'DATETIME',
-                         'fecha_envio': 'DATETIME'}}
+                         'fecha_envio': 'DATETIME',
+                         'fecha_ultimo_intento': 'DATETIME',
+                         'reserva_token': 'CHAR(32) CHARACTER SET ascii COLLATE ascii_bin',
+                         'tipo_error': 'ENUM'}}
 NULOS = {'rol': {'descripcion'},
  'usuario': {'ultimo_acceso'},
  'auditoria': {'id_entidad', 'direccion_ip', 'entidad', 'detalle', 'id_usuario'},
@@ -123,7 +126,7 @@ NULOS = {'rol': {'descripcion'},
  'evaluacion': {'observaciones'},
  'evaluacion_imc': set(),
  'evaluacion_salto_vertical': set(),
- 'notificacion_correo': {'fecha_envio', 'mensaje_error'}}
+ 'notificacion_correo': {'fecha_envio', 'mensaje_error', 'fecha_ultimo_intento', 'reserva_token', 'tipo_error'}}
 ENUMS = {('trabajador', 'tipo_documento'): ['DNI', 'CE', 'PASAPORTE'],
  ('trabajador', 'sexo'): ['M', 'F'],
  ('verificacion_correo', 'estado'): ['PENDIENTE',
@@ -133,7 +136,8 @@ ENUMS = {('trabajador', 'tipo_documento'): ['DNI', 'CE', 'PASAPORTE'],
                                      'BLOQUEADO'],
  ('autorizacion_salto_vertical', 'estado'): ['AUTORIZADO', 'NO_AUTORIZADO'],
  ('notificacion_correo', 'tipo'): ['RESULTADO', 'CORRECCION'],
- ('notificacion_correo', 'estado'): ['PENDIENTE', 'ENVIADO', 'ERROR']}
+ ('notificacion_correo', 'estado'): ['PENDIENTE', 'ENVIADO', 'ERROR', 'PROCESANDO', 'CANCELADO'],
+ ('notificacion_correo', 'tipo_error'): ['RECUPERABLE', 'PERMANENTE', 'INCIERTO']}
 
 def test_base_unica_y_mappers():
     configure_mappers()
@@ -210,7 +214,7 @@ def test_claves_foraneas(tabla, esperados):
                                              'id_autorizacion')}),
      ('evaluacion_salto_vertical', {}),
      ('notificacion_correo',
-      {'idx_notificacion_estado': ('estado',),
+      {'idx_notificacion_procesamiento': ('estado', 'fecha_ultimo_intento'),
        'idx_notificacion_evaluacion': ('id_evaluacion',)})]
 )
 def test_indices_exactos(tabla, esperados):
@@ -242,7 +246,9 @@ def test_indices_exactos(tabla, esperados):
        'ck_salto_altura': 'alcance_salto_cm - alcance_pie_cm <= 150'}),
      ('notificacion_correo',
       {'ck_notificacion_estado_fecha': "(estado = 'ENVIADO' AND fecha_envio IS NOT NULL) "
-                                       "OR (estado <> 'ENVIADO' AND fecha_envio IS NULL)"})]
+                                       "OR (estado <> 'ENVIADO' AND fecha_envio IS NULL)",
+       'ck_notificacion_reserva': "(estado = 'PROCESANDO' AND reserva_token IS NOT NULL AND fecha_ultimo_intento IS NOT NULL AND intentos > 0) OR (estado <> 'PROCESANDO' AND reserva_token IS NULL)",
+       'ck_notificacion_tipo_error': "tipo_error IS NULL OR estado = 'ERROR'"})]
 )
 def test_checks_exactos(tabla, esperados):
     assert {c.name: str(c.sqltext) for c in Base.metadata.tables[tabla].constraints if isinstance(c, CheckConstraint)} == esperados

@@ -1,11 +1,34 @@
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session, defer
+from sqlalchemy.orm import Session, contains_eager, defer, joinedload
 
 from app.models.usuario import Usuario
 
 
-def buscar_por_id(db: Session, id_usuario: int) -> Usuario | None:
+def buscar_por_id(db: Session, id_usuario: int, *, bloquear: bool = False) -> Usuario | None:
+    if bloquear:
+        return db.get(Usuario, id_usuario, with_for_update=True, populate_existing=True,
+                      options=[defer(Usuario.password_hash)])
     return db.get(Usuario, id_usuario)
+
+
+def buscar_para_autenticacion(db: Session, id_usuario: int) -> Usuario | None:
+    consulta = select(Usuario).where(Usuario.id_usuario == id_usuario)
+    consulta = consulta.options(joinedload(Usuario.rol), defer(Usuario.password_hash))
+    return db.scalar(consulta.execution_options(populate_existing=True))
+
+
+def buscar_para_autorizacion(db: Session, id_usuario: int) -> Usuario | None:
+    consulta = select(Usuario).join(Usuario.rol).where(Usuario.id_usuario == id_usuario)
+    consulta = consulta.options(contains_eager(Usuario.rol), defer(Usuario.password_hash))
+    consulta = consulta.with_for_update(of=Usuario).execution_options(populate_existing=True)
+    return db.scalar(consulta)
+
+
+def buscar_otro_administrador_activo(db: Session, id_rol: int, id_excluido: int) -> int | None:
+    consulta = select(Usuario.id_usuario).where(
+        Usuario.id_rol == id_rol, Usuario.activo == 1, Usuario.id_usuario != id_excluido,
+    )
+    return db.scalar(consulta.order_by(Usuario.id_usuario).limit(1).with_for_update())
 
 
 def buscar_por_nombre_usuario(db: Session, nombre_usuario: str) -> Usuario | None:

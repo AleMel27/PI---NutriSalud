@@ -30,6 +30,13 @@ __pycache__/
 # ==========================================
 
 context-proyect.md
+/AGENTS.md
+/docs/database.md
+/docs/business-rules.md
+/docs/architecture.md
+/docs/security.md
+/docs/testing.md
+/docs/history.md
 
 # ==========================================
 # TESTING Y COBERTURA
@@ -83,6 +90,7 @@ logs/
 tmp/
 temp/
 *.tmp
+/.notificaciones.lock
 
 # ==========================================
 # SISTEMA OPERATIVO

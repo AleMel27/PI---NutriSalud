@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Verificación de correo · NutriSalud</title>
+</head>
+<body style="margin:0;padding:24px 12px;background:#f1f6f5;color:#203b36;font-family:Arial,sans-serif;">
+  <table role="presentation" style="width:100%;max-width:560px;margin:auto;border-collapse:collapse;background:#ffffff;">
+    <tr><td style="padding:28px 28px 18px;border-top:5px solid #087f73;">
+      <span style="font-size:24px;font-weight:bold;color:#087f73;">NutriSalud</span>
+      <h1 style="font-size:22px;margin:24px 0 16px;">Verifica tu correo electrónico</h1>
+      <p>Hola, {{ nombre }}:</p>
+      <p style="line-height:1.6;">Utiliza este código para confirmar que tienes acceso al correo registrado en NutriSalud.</p>
+      <p style="padding:20px 8px;background:#e9f6f2;text-align:center;font-size:32px;font-weight:bold;letter-spacing:6px;color:#075e54;">{{ codigo }}</p>
+      <p style="line-height:1.6;">El código vence en {{ minutos }} minutos. Proporciónalo únicamente al personal autorizado durante el proceso de verificación.</p>
+      <p style="line-height:1.6;">No compartas el código con personas no autorizadas. Si no solicitaste esta verificación, ignora este mensaje.</p>
+    </td></tr>
+    <tr><td style="padding:18px 28px;background:#f8faf9;color:#526b65;font-size:12px;line-height:1.5;">
+      NutriSalud · Gestión de salud ocupacional y nutricional<br>
+      Este mensaje no contiene información médica.
+    </td></tr>
+  </table>
+</body>
+</html>

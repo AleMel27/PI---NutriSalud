@@ -24,8 +24,10 @@ CONTRATOS = [
 @pytest.mark.parametrize("contrato,repository", CONTRATOS)
 def test_campos_coinciden_con_listar_y_contar(contrato, repository):
     campos = set(contrato.model_fields)
-    assert campos == set(signature(repository.listar).parameters) - {"db", "offset", "limit"}
-    assert campos == set(signature(repository.contar).parameters) - {"db"}
+    internos = {"id_usuario_registro", "incluir_observaciones"} if repository is evaluacion_repository else set()
+    assert not campos & internos
+    assert campos == set(signature(repository.listar).parameters) - {"db", "offset", "limit"} - internos
+    assert campos == set(signature(repository.contar).parameters) - {"db"} - internos
     assert contrato().model_dump(exclude_none=True) == {}
     assert all(valor is None for valor in contrato().model_dump().values())
     with pytest.raises(ValidationError):

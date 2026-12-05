@@ -24,7 +24,7 @@ def test_construccion_serializacion_y_json_schema(contrato, datos):
     objeto = contrato(**datos)
 
     salida = json.loads(objeto.model_dump_json())
-    assert set(salida) == set(contrato.model_fields)
+    assert set(salida) == {nombre for nombre, campo in contrato.model_fields.items() if not campo.exclude}
     assert contrato.model_json_schema()["type"] == "object"
     assert contrato.model_json_schema(mode="serialization")["type"] == "object"
     assert "password_hash" not in salida
@@ -150,11 +150,11 @@ def test_tipo_default_resultado():
 
 @pytest.mark.parametrize("contrato,datos", CONTRATOS)
 def test_null_segun_cada_campo_del_contrato(contrato, datos):
-    campos_anulables = ['mensaje_error', 'fecha_envio']
+    campos_anulables = ['mensaje_error', 'fecha_envio', 'fecha_ultimo_intento', 'reserva_token', 'tipo_error']
     for campo in contrato.model_fields:
         entrada = dict(datos, **{campo: None})
         if campo in campos_anulables:
-            assert contrato(**entrada).model_dump()[campo] is None
+            assert getattr(contrato(**entrada), campo) is None
         else:
             with pytest.raises(ValidationError) as error:
                 contrato(**entrada)
@@ -164,3 +164,95 @@ def test_null_segun_cada_campo_del_contrato(contrato, datos):
                 assert campo in str(detalle["ctx"]["error"])
             else:
                 assert detalle["loc"] == (campo,)
+
+
+@pytest.mark.parametrize("campo", ["fecha_ultimo_intento", "reserva_token", "tipo_error"])
+def test_creacion_rechaza_campos_de_procesamiento(campo):
+    with pytest.raises(ValidationError):
+        NotificacionCorreoCreateInterno(**dict(NOTIFICACION, **{campo: None}))
+
+
+@pytest.mark.parametrize("estado", ["CANCELADO", "PROCESANDO"])
+@pytest.mark.parametrize("con_fecha", [False, True])
+def test_nuevos_estados_conservan_check_fecha_envio(estado, con_fecha):
+    from tests.unit.datos import FECHA
+    datos = dict(NOTIFICACION_RESPUESTA, estado=estado, fecha_envio=FECHA if con_fecha else None)
+    if con_fecha:
+        with pytest.raises(ValidationError):
+            NotificacionCorreoResponse(**datos)
+    else:
+        assert NotificacionCorreoResponse(**datos).estado.value == estado
+
+
+def test_reserva_interna_oculta_y_respuesta_publica_desde_orm():
+    from types import SimpleNamespace
+    from tests.unit.datos import FECHA
+    datos = dict(NOTIFICACION_ESTADO, estado="PROCESANDO", intentos=1,
+                 fecha_ultimo_intento=FECHA, reserva_token="a" * 32)
+    interno = NotificacionCorreoEstadoInterno(**datos)
+    assert interno.reserva_token.get_secret_value() == "a" * 32
+    assert "reserva_token" not in interno.model_dump()
+    assert "a" * 32 not in repr(interno) + interno.model_dump_json()
+    origen = SimpleNamespace(**dict(NOTIFICACION_RESPUESTA, **datos, tipo_error=None))
+    publico = NotificacionCorreoResponse.model_validate(origen)
+    assert publico.fecha_ultimo_intento == FECHA
+    assert not {"reserva_token", "tipo_error"} & set(publico.model_dump())
+    assert "a" * 32 not in publico.model_dump_json()
+
+
+@pytest.mark.parametrize("cambios", [
+    {"reserva_token": None}, {"fecha_ultimo_intento": None}, {"intentos": 0},
+    {"tipo_error": "RECUPERABLE"}, {"fecha_envio": "2026-12-03T12:00:00"},
+])
+def test_reserva_interna_exige_coherencia(cambios):
+    from tests.unit.datos import FECHA
+    datos = dict(NOTIFICACION_ESTADO, estado="PROCESANDO", intentos=1,
+                 fecha_ultimo_intento=FECHA, reserva_token="a" * 32)
+    datos.update(cambios)
+    with pytest.raises(ValidationError):
+        NotificacionCorreoEstadoInterno(**datos)
+
+
+@pytest.mark.parametrize("token", ["", "a" * 31, "a" * 33, "A" * 32, "g" * 32, " " * 32, 1, True])
+def test_token_interno_formato_estricto(token):
+    from tests.unit.datos import FECHA
+    with pytest.raises(ValidationError):
+        NotificacionCorreoEstadoInterno(**dict(NOTIFICACION_ESTADO, estado="PROCESANDO", intentos=1,
+                                               fecha_ultimo_intento=FECHA, reserva_token=token))
+
+
+@pytest.mark.parametrize("estado", ["PENDIENTE", "ERROR", "ENVIADO", "CANCELADO"])
+def test_token_no_permanece_fuera_de_procesando(estado):
+    from tests.unit.datos import FECHA
+    with pytest.raises(ValidationError):
+        NotificacionCorreoEstadoInterno(**dict(NOTIFICACION_ESTADO, estado=estado,
+            fecha_envio=FECHA if estado == "ENVIADO" else None, reserva_token="a" * 32))
+
+
+@pytest.mark.parametrize("tipo_error", [None, "RECUPERABLE", "PERMANENTE", "INCIERTO"])
+def test_error_con_clasificacion_o_legado_desconocido(tipo_error):
+    datos = dict(NOTIFICACION_ESTADO, estado="ERROR", intentos=255, tipo_error=tipo_error)
+    assert NotificacionCorreoEstadoInterno(**datos).fecha_ultimo_intento is None
+
+
+@pytest.mark.parametrize("estado", ["PENDIENTE", "ENVIADO", "CANCELADO"])
+def test_tipo_error_solo_para_error(estado):
+    from tests.unit.datos import FECHA
+    with pytest.raises(ValidationError):
+        NotificacionCorreoEstadoInterno(**dict(NOTIFICACION_ESTADO, estado=estado,
+            fecha_envio=FECHA if estado == "ENVIADO" else None, tipo_error="PERMANENTE"))
+
+
+@pytest.mark.parametrize("estado", ["PENDIENTE", "ENVIADO", "ERROR"])
+def test_legado_sin_fechas_ni_errores_inventados(estado):
+    from tests.unit.datos import FECHA
+    datos = dict(NOTIFICACION_ESTADO, estado=estado, intentos=255,
+                 fecha_envio=FECHA if estado == "ENVIADO" else None)
+    interno = NotificacionCorreoEstadoInterno(**datos)
+    assert interno.fecha_ultimo_intento is None and interno.tipo_error is None and interno.reserva_token is None
+
+
+@pytest.mark.parametrize("tipo_error", ["DESCONOCIDO", "recuperable", 1])
+def test_tipo_error_desconocido_rechazado(tipo_error):
+    with pytest.raises(ValidationError):
+        NotificacionCorreoEstadoInterno(**dict(NOTIFICACION_ESTADO, estado="ERROR", tipo_error=tipo_error))

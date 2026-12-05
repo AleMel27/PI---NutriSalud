@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.models.clasificacion_imc import ClasificacionIMC
 from app.models.evaluacion_imc import EvaluacionIMC
+from app.models.evaluacion import Evaluacion
 
 
 def registrar(db: Session, detalle: EvaluacionIMC) -> EvaluacionIMC:
@@ -13,9 +14,15 @@ def registrar(db: Session, detalle: EvaluacionIMC) -> EvaluacionIMC:
     return detalle
 
 
-def buscar_por_evaluacion(db: Session, id_evaluacion: int) -> EvaluacionIMC | None:
+def buscar_por_evaluacion(db: Session, id_evaluacion: int, *, bloquear: bool = False,
+                         incluir_observaciones: bool = True) -> EvaluacionIMC | None:
     consulta = select(EvaluacionIMC).where(EvaluacionIMC.id_evaluacion == id_evaluacion)
-    consulta = consulta.options(joinedload(EvaluacionIMC.evaluacion), joinedload(EvaluacionIMC.clasificacion))
+    cabecera = joinedload(EvaluacionIMC.evaluacion)
+    if not incluir_observaciones:
+        cabecera = cabecera.defer(Evaluacion.observaciones, raiseload=True)
+    consulta = consulta.options(cabecera, joinedload(EvaluacionIMC.clasificacion))
+    if bloquear:
+        consulta = consulta.with_for_update(of=EvaluacionIMC).execution_options(populate_existing=True)
     return db.scalar(consulta)
 
 

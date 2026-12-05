@@ -65,7 +65,7 @@ def _error_response(status_code, message, code, headers=None):
 
 @api.exception_handler(AppError)
 async def app_error_handler(request, exc):
-    return _error_response(exc.status_code, exc.message, exc.code)
+    return _error_response(exc.status_code, exc.message, exc.code, exc.headers)
 
 
 @api.exception_handler(RequestValidationError)

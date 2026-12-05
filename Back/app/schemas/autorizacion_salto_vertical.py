@@ -69,6 +69,12 @@ class AutorizacionSaltoVerticalHistorial(Respuesta):
     autorizaciones: list[AutorizacionSaltoVerticalResponse]
 
 
+class AutorizacionSaltoVerticalEstadoResumen(Respuesta):
+    """Estado efectivo sin observaciones ni identificación del médico."""
+    id_trabajador: IdInt
+    estado: EstadoAutorizacionEfectivo
+
+
 class AutorizacionSaltoVerticalEstadoResponse(Respuesta):
     """Sin consultas, ordenación ni cálculo de vigencia dentro de Pydantic."""
     id_trabajador: IdInt

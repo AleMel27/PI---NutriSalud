@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="es">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>NutriSalud</title></head>
+<body style="margin:0;padding:16px;background-color:#f1f5f9;color:#1e293b;font-family:Arial,Helvetica,sans-serif;line-height:1.6;">
+<table role="presentation" style="width:100%;border-collapse:collapse;"><tr><td align="center">
+<table role="presentation" style="width:100%;max-width:600px;border-collapse:collapse;background-color:#ffffff;">
+<tr><td style="padding:24px;background-color:#115e59;color:#ffffff;font-size:24px;font-weight:bold;">NutriSalud</td></tr>
+<tr><td style="padding:24px;">
+<p style="margin:0;color:{{ '#92400e' if actualizacion else '#0f766e' }};font-size:13px;font-weight:bold;text-transform:uppercase;">{{ 'Actualización de resultados' if actualizacion else 'Tu evaluación' }}</p>
+<h1 style="margin:8px 0 16px;font-size:24px;line-height:1.3;">{{ titulo }}</h1>
+<p>Hola, {{ nombre }}:</p>
+{% if actualizacion %}<p>Estos son los datos actualizados de tu evaluación. Utiliza esta versión como referencia vigente.</p>
+{% else %}<p>Compartimos los resultados registrados de tu evaluación.</p>{% endif %}
+<p style="color:#475569;"><strong>Fecha de evaluación:</strong> {{ fecha }} (hora de Perú)</p>
+<table aria-label="Resultados de la evaluación" style="width:100%;border-collapse:collapse;font-size:15px;">
+{% block valores %}{% endblock %}
+</table>
+<p style="margin-top:24px;padding:16px;background-color:#f0fdfa;border-left:4px solid #0f766e;font-size:14px;">Los resultados de esta evaluación tienen carácter informativo y preventivo, y no constituyen un diagnóstico médico. Si tienes dudas, identificas resultados fuera de los rangos de referencia o presentas alguna molestia, te recomendamos consultar con un profesional médico de NutriSalud para recibir una orientación personalizada.</p>
+</td></tr>
+<tr><td style="padding:16px 24px;background-color:#e2e8f0;color:#475569;font-size:12px;">NutriSalud · Salud ocupacional y nutricional<br>Información personal dirigida exclusivamente al destinatario.</td></tr>
+</table>
+</td></tr></table>
+</body></html>
