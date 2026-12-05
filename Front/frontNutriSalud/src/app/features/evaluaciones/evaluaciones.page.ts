@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { EvaluationType } from '../../core/models/nutrisalud.models';
 import { NutriSaludStateService } from '../../core/services/nutrisalud-state.service';
 import { AvatarComponent } from '../../shared/components/avatar/avatar.component';
@@ -9,7 +9,7 @@ import { IconComponent } from '../../shared/components/icon/icon.component';
 @Component({
   selector: 'app-evaluaciones-page',
   standalone: true,
-  imports: [FormsModule, IconComponent, AvatarComponent],
+  imports: [FormsModule, RouterLink, IconComponent, AvatarComponent],
   templateUrl: './evaluaciones.page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

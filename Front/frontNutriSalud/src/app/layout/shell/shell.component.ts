@@ -1,11 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import {
-  NavigationEnd,
-  Router,
-  RouterLink,
-  RouterLinkActive,
-  RouterOutlet,
-} from '@angular/router';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs';
 import { NavItem } from '../../core/models/nutrisalud.models';
 import { NutriSaludStateService } from '../../core/services/nutrisalud-state.service';
@@ -18,6 +12,7 @@ const TITLE_MAP: Record<string, string> = {
   '/evaluaciones': 'Evaluaciones',
   '/trabajadores': 'Trabajadores',
   '/reportes': 'Reportes',
+  '/historial': 'Historial',
 };
 
 @Component({

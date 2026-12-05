@@ -13,8 +13,7 @@ export const routes: Routes = [
       {
         path: 'resumen',
         title: 'Resumen · NutriSalud',
-        loadComponent: () =>
-          import('./features/resumen/resumen.page').then((m) => m.ResumenPage),
+        loadComponent: () => import('./features/resumen/resumen.page').then((m) => m.ResumenPage),
       },
       {
         path: 'evaluaciones',
@@ -33,6 +32,12 @@ export const routes: Routes = [
         title: 'Reportes · NutriSalud',
         loadComponent: () =>
           import('./features/reportes/reportes.page').then((m) => m.ReportesPage),
+      },
+      {
+        path: 'historial',
+        title: 'Historial · NutriSalud',
+        loadComponent: () =>
+          import('./features/historial/historial.page').then((m) => m.HistorialPage),
       },
     ],
   },

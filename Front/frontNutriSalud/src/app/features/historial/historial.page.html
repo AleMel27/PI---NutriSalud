@@ -1,0 +1,91 @@
+<header class="page-header">
+  <div>
+    <p class="eyebrow">Registro clínico</p>
+    <h1>Historial de evaluaciones</h1>
+    <p class="subtitle">Consulta los resultados registrados y continúa el seguimiento.</p>
+  </div>
+  <button type="button" class="secondary-button" (click)="exportHistory()">
+    <app-icon name="download" [size]="18" /> Descargar CSV
+  </button>
+</header>
+
+<section class="card history-card">
+  <div class="history-toolbar">
+    <label class="search-field">
+      <app-icon name="search" [size]="18" />
+      <span class="sr-only">Buscar en el historial</span>
+      <input
+        type="search"
+        [ngModel]="query()"
+        (ngModelChange)="query.set($event)"
+        placeholder="Buscar por trabajador, resultado u observación"
+      />
+    </label>
+    <label class="select-control">
+      <span class="sr-only">Filtrar por tipo de evaluación</span>
+      <select
+        [ngModel]="typeFilter()"
+        (ngModelChange)="typeFilter.set($event)"
+        aria-label="Filtrar por tipo de evaluación"
+      >
+        <option value="Todas">Todos los tipos</option>
+        <option value="imc">IMC</option>
+        <option value="jump">Salto vertical</option>
+      </select>
+      <app-icon name="chevron" [size]="15" />
+    </label>
+    <span class="history-count">{{ filteredRecords().length }} registros</span>
+  </div>
+
+  @if (filteredRecords().length > 0) {
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Trabajador</th>
+            <th>Empresa</th>
+            <th>Evaluación</th>
+            <th>Resultado</th>
+            <th>Fecha</th>
+            <th>Notificación</th>
+            <th><span class="sr-only">Acciones</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (record of filteredRecords(); track record.id) {
+            <tr>
+              <td>
+                <strong>{{ record.workerName }}</strong>
+              </td>
+              <td>{{ workerCompany(record) }}</td>
+              <td>{{ record.type === 'imc' ? 'IMC' : 'Salto vertical' }}</td>
+              <td>
+                <strong>{{ record.value }}{{ record.type === 'jump' ? ' cm' : '' }}</strong>
+                <span class="history-classification">{{ record.classification }}</span>
+              </td>
+              <td>{{ record.date }}</td>
+              <td>{{ record.notified ? 'Enviada' : 'No enviada' }}</td>
+              <td>
+                <a
+                  class="row-button"
+                  routerLink="/evaluaciones"
+                  [queryParams]="{ trabajador: record.workerId, tipo: record.type }"
+                  [attr.aria-label]="'Registrar otra evaluación para ' + record.workerName"
+                >
+                  <app-icon name="chevron" [size]="17" />
+                </a>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  } @else {
+    <div class="empty-state">
+      <p>No hay evaluaciones que coincidan con la búsqueda.</p>
+      <button type="button" class="text-button" (click)="query.set(''); typeFilter.set('Todas')">
+        Limpiar filtros
+      </button>
+    </div>
+  }
+</section>
