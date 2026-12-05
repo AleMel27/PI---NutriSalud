@@ -1,0 +1,51 @@
+<header class="page-header compact">
+  <div>
+    <p class="eyebrow">Cuenta</p>
+    <h1>Mi perfil</h1>
+    <p class="subtitle">Consulta los datos de tu cuenta y rol en NutriSalud.</p>
+  </div>
+</header>
+
+<div class="profile-grid">
+  <section class="card profile-card">
+    <div class="profile-identity">
+      <app-avatar [initials]="profile.initials" color="purple" />
+      <div>
+        <h2>{{ profile.name }}</h2>
+        <p>{{ profile.role }}</p>
+      </div>
+    </div>
+    <div class="profile-status">
+      <span class="status healthy">{{ profile.accountStatus }}</span>
+      <span>Sesión activa</span>
+    </div>
+  </section>
+
+  <section class="card profile-card">
+    <div class="card-heading">
+      <div>
+        <h3>Datos de la cuenta</h3>
+        <p>Información asociada a tu sesión actual</p>
+      </div>
+      <span class="icon-box green"><app-icon name="user" /></span>
+    </div>
+    <dl class="profile-details">
+      <div>
+        <dt>Nombre</dt>
+        <dd>{{ profile.name }}</dd>
+      </div>
+      <div>
+        <dt>Rol</dt>
+        <dd>{{ profile.role }}</dd>
+      </div>
+      <div>
+        <dt>Organización</dt>
+        <dd>{{ profile.organization }}</dd>
+      </div>
+      <div>
+        <dt>Estado de la cuenta</dt>
+        <dd>{{ profile.accountStatus }}</dd>
+      </div>
+    </dl>
+  </section>
+</div>

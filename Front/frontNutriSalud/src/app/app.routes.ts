@@ -39,6 +39,11 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./features/historial/historial.page').then((m) => m.HistorialPage),
       },
+      {
+        path: 'perfil',
+        title: 'Mi perfil · NutriSalud',
+        loadComponent: () => import('./features/perfil/perfil.page').then((m) => m.PerfilPage),
+      },
     ],
   },
   {

@@ -186,6 +186,10 @@ export class NutriSaludStateService {
     Array.from(new Set(this.workers().map((worker) => worker.company))),
   );
 
+  readonly notifications = computed(() =>
+    this.workers().filter((worker) => worker.status !== 'Saludable'),
+  );
+
   readonly evaluatedWorkersCount = computed(() => 181 + this.workers().length);
 
   readonly healthyPercentage = computed(() => {

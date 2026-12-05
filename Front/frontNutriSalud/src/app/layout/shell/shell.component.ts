@@ -13,6 +13,7 @@ const TITLE_MAP: Record<string, string> = {
   '/trabajadores': 'Trabajadores',
   '/reportes': 'Reportes',
   '/historial': 'Historial',
+  '/perfil': 'Mi perfil',
 };
 
 @Component({
@@ -34,12 +35,14 @@ export class ShellComponent {
   readonly state = inject(NutriSaludStateService);
 
   readonly mobileTitle = signal<string>('Resumen');
+  readonly notificationsOpen = signal(false);
 
   readonly navItems: NavItem[] = [
     { path: '/resumen', label: 'Resumen', icon: 'home' },
     { path: '/evaluaciones', label: 'Evaluaciones', icon: 'clipboard', showBadge: true },
     { path: '/trabajadores', label: 'Trabajadores', icon: 'team' },
     { path: '/reportes', label: 'Reportes', icon: 'chart' },
+    { path: '/perfil', label: 'Mi perfil', icon: 'user' },
   ];
 
   constructor() {
@@ -66,13 +69,11 @@ export class ShellComponent {
   }
 
   openNotifications(): void {
-    this.state.notify(
-      `Tienes ${this.state.pendingFollowUpsCount()} seguimientos ocupacionales pendientes.`,
-    );
+    this.notificationsOpen.update((open) => !open);
   }
 
-  openProfile(): void {
-    this.state.notify('Sesión activa: Dra. Valeria Ruiz · Médico ocupacional.');
+  closeNotifications(): void {
+    this.notificationsOpen.set(false);
   }
 
   private syncTitleFromUrl(url: string): void {
