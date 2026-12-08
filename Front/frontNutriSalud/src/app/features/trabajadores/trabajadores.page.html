@@ -53,23 +53,23 @@
 </section>
 @if (modal()) {
   <div class="modal-backdrop" (click)="close()">
-    <form class="modal-card" role="dialog" aria-modal="true" aria-labelledby="admin-title" (click)="$event.stopPropagation()" (ngSubmit)="editor.valid && save()" #editor="ngForm">
+    <form class="modal-card" role="dialog" aria-modal="true" aria-labelledby="admin-title" (click)="$event.stopPropagation()" (ngSubmit)="editor.valid && isFormValid() && save()" #editor="ngForm">
       <div class="modal-header"><div><h2 id="admin-title">{{ selected() ? 'Editar' : 'Registrar' }} trabajador</h2><p>Completa los datos solicitados.</p></div><button type="button" class="row-button" aria-label="Cerrar" [disabled]="saving()" (click)="close()">×</button></div>
       @if (formError()) { <p role="alert" class="subtitle">{{ formError() }}</p> }
       <div class="field-grid">
         <label class="field-label">Empresa<span class="input-shell"><select name="id_empresa" [(ngModel)]="form.id_empresa" [disabled]="saving() || !!selected()" required><option [ngValue]="0" disabled>Selecciona empresa</option>@for (company of companies(); track company.id_empresa) { @if (company.activo || company.id_empresa === form.id_empresa) { <option [ngValue]="company.id_empresa">{{ company.razon_social }}</option> } }</select></span></label>
-        <label class="field-label">Tipo de documento<span class="input-shell"><select name="tipo_documento" [(ngModel)]="form.tipo_documento" [disabled]="saving()"><option value="DNI">DNI</option><option value="CE">CE</option><option value="PASAPORTE">Pasaporte</option></select></span></label>
-        <label class="field-label">Número de documento<span class="input-shell"><input type="text" name="numero_documento" [(ngModel)]="form.numero_documento" [disabled]="saving()" maxlength="15" required /></span></label>
+        <label class="field-label">Tipo de documento<span class="input-shell"><select name="tipo_documento" [(ngModel)]="form.tipo_documento" (ngModelChange)="onTipoDocumentoChange($event, docInput)" [disabled]="saving()"><option value="DNI">DNI</option><option value="CE">CE</option><option value="PASAPORTE">Pasaporte</option></select></span></label>
+        <label class="field-label">Número de documento<span class="input-shell" [class.invalid]="!!documentoError(docInput)"><input type="text" name="numero_documento" #docInput="ngModel" [(ngModel)]="form.numero_documento" (input)="onDocumentoInput($event, docInput)" [attr.maxlength]="documentMaxLength()" [attr.inputmode]="form.tipo_documento === 'PASAPORTE' ? 'text' : 'numeric'" [pattern]="documentoPattern()" [disabled]="saving()" required /></span>@if (documentoError(docInput); as docErr) { <small class="field-error" role="alert">{{ docErr }}</small> }</label>
         <label class="field-label">Nombres<span class="input-shell"><input type="text" name="nombres" [(ngModel)]="form.nombres" [disabled]="saving()" maxlength="80" required /></span></label>
-        <label class="field-label">Apellidos<span class="input-shell"><input type="text" name="apellidos" [(ngModel)]="form.apellidos" [disabled]="saving()" maxlength="80" required /></span></label>
+        <label class="field-label">Apellidos<span class="input-shell" [class.invalid]="!!apellidosError(apellidosInput)"><input type="text" name="apellidos" #apellidosInput="ngModel" [(ngModel)]="form.apellidos" (input)="onApellidosInput($event, apellidosInput)" (blur)="apellidosInvalidAttempt.set(false)" [pattern]="apellidosPattern" [disabled]="saving()" maxlength="80" required /></span>@if (apellidosError(apellidosInput); as apErr) { <small class="field-error" role="alert">{{ apErr }}</small> }</label>
         <label class="field-label">Fecha de nacimiento<span class="input-shell"><input type="date" name="fecha_nacimiento" [(ngModel)]="form.fecha_nacimiento" [disabled]="saving()" required [max]="today" /></span></label>
         <label class="field-label">Sexo<span class="input-shell"><select name="sexo" [(ngModel)]="form.sexo" [disabled]="saving()"><option value="M">Masculino</option><option value="F">Femenino</option></select></span></label>
         <label class="field-label">Correo<span class="input-shell"><input type="email" name="correo" [(ngModel)]="form.correo" [disabled]="saving()" maxlength="120" required email /></span></label>
-        <label class="field-label">Teléfono<span class="input-shell"><input type="text" name="telefono" [(ngModel)]="form.telefono" [disabled]="saving()" maxlength="20" /></span></label>
+        <label class="field-label">Teléfono<span class="input-shell" [class.invalid]="!!telefonoError(telefonoInput)"><input type="text" name="telefono" #telefonoInput="ngModel" [(ngModel)]="form.telefono" (input)="onTelefonoInput($event, telefonoInput)" inputmode="numeric" maxlength="9" pattern="^[0-9]{9}$" [disabled]="saving()" /></span>@if (telefonoError(telefonoInput); as telErr) { <small class="field-error" role="alert">{{ telErr }}</small> }</label>
         <label class="field-label">Cargo<span class="input-shell"><input type="text" name="cargo" [(ngModel)]="form.cargo" [disabled]="saving()" maxlength="80" /></span></label>
         <label class="field-label">Área<span class="input-shell"><input type="text" name="area" [(ngModel)]="form.area" [disabled]="saving()" maxlength="80" /></span></label>
       </div>
-      <div class="modal-actions"><button type="button" class="secondary-button" [disabled]="saving()" (click)="close()">Cancelar</button><button type="submit" class="primary-button" [disabled]="saving() || !editor.valid">{{ saving() ? 'Guardando…' : 'Guardar' }}</button></div>
+      <div class="modal-actions"><button type="button" class="secondary-button" [disabled]="saving()" (click)="close()">Cancelar</button><button type="submit" class="primary-button" [disabled]="saving() || !editor.valid || !isFormValid()">{{ saving() ? 'Guardando…' : 'Guardar' }}</button></div>
     </form>
   </div>
 }

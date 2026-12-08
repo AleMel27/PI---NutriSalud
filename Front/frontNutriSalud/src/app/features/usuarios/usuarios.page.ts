@@ -5,7 +5,7 @@ import { ButtonModule } from 'primeng/button';
 import { TagModule } from 'primeng/tag';
 import { DataTableComponent } from '../../shared/data-table/data-table.component';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
+import { FormsModule, NgModel } from '@angular/forms';
 import { AuthService } from '../../core/services/auth.service';
 import { AdministracionService } from '../../core/services/administracion.service';
 import { Usuario, UsuarioDatos, FiltroUsuario, Rol } from '../../core/models/administracion.models';
@@ -19,6 +19,11 @@ import { IconComponent } from '../../shared/components/icon/icon.component';
   selector: 'app-usuarios-page', standalone: true,
   imports: [DataTableComponent, SelectModule, ButtonModule, TagModule, FormsModule, IconComponent],
   templateUrl: './usuarios.page.html', styleUrl: '../../shared/data-table/table-filters.css',
+  styles: `
+    .field-label { position: relative; }
+    .input-shell.invalid { border-color: var(--red); background: #fffafa; }
+    .field-error { margin: 0; color: var(--red); font-size: 11px; font-weight: 550; line-height: 1.3; }
+  `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class UsuariosPage {
@@ -31,6 +36,9 @@ export class UsuariosPage {
   readonly saving = signal(false);
   readonly error = signal('');
   readonly formError = signal('');
+  readonly nombresInvalidAttempt = signal(false);
+  readonly apellidosInvalidAttempt = signal(false);
+  readonly soloLetrasPattern = '^(?=.*[A-Za-zÁÉÍÓÚáéíóúÜüÑñ])[A-Za-zÁÉÍÓÚáéíóúÜüÑñ ]+$';
   
   readonly canEdit = computed(() => this.auth.user()?.rol === 'ADMINISTRADOR');
   readonly isAdmin = computed(() => this.auth.user()?.rol === 'ADMINISTRADOR');
@@ -70,6 +78,8 @@ export class UsuariosPage {
     if (!this.canEdit() || this.saving()) return;
     this.selected.set(row);
     this.formError.set('');
+    this.nombresInvalidAttempt.set(false);
+    this.apellidosInvalidAttempt.set(false);
     
     this.form = row ? { nombres: row.nombres, apellidos: row.apellidos, nombre_usuario: row.nombre_usuario, correo: row.correo, id_rol: row.id_rol } : { nombres: '', apellidos: '', nombre_usuario: '', correo: '', id_rol: 0 };
     this.password = "";
@@ -86,6 +96,10 @@ export class UsuariosPage {
     datos.correo = datos.correo.trim();
     if (!datos.id_rol || !datos.nombres || !datos.apellidos || !datos.nombre_usuario || !datos.correo) {
       this.formError.set('Completa los campos obligatorios.'); this.feedback.warn('Completa los campos obligatorios.'); return;
+    }
+    if (!this.isSoloLetrasValido(datos.nombres) || !this.isSoloLetrasValido(datos.apellidos)) {
+      const msg = 'Solo se permiten letras';
+      this.formError.set(msg); this.feedback.warn(msg); return;
     }
     if (!row && (this.password.length < 6 || new TextEncoder().encode(this.password).length > 72)) {
       this.formError.set('La contraseña debe tener al menos 6 caracteres y hasta 72 bytes.'); this.feedback.warn('La contraseña debe tener al menos 6 caracteres y hasta 72 bytes.'); return;
@@ -123,5 +137,40 @@ export class UsuariosPage {
     catch (error) { this.error.set(apiErrorMessage(error)); return; }
     finally { this.saving.set(false); }
     await this.load(page);
+  }
+
+  onNombreInput(field: 'nombres' | 'apellidos', event: Event, model: NgModel): void {
+    const input = event.target as HTMLInputElement;
+    const raw = input.value;
+    const sanitized = raw.replace(/[^A-Za-zÁÉÍÓÚáéíóúÜüÑñ ]/g, '');
+    const attemptSignal = field === 'nombres' ? this.nombresInvalidAttempt : this.apellidosInvalidAttempt;
+    attemptSignal.set(raw !== sanitized);
+    if (input.value !== sanitized) input.value = sanitized;
+    this.form[field] = sanitized;
+    model.control.setValue(sanitized);
+  }
+
+  isSoloLetrasValido(valor: string): boolean {
+    const text = (valor ?? '').trim();
+    return text.length > 0 && new RegExp(this.soloLetrasPattern).test(text);
+  }
+
+  nombreError(field: 'nombres' | 'apellidos', model: NgModel): string {
+    const attemptSignal = field === 'nombres' ? this.nombresInvalidAttempt : this.apellidosInvalidAttempt;
+    if (attemptSignal()) return 'Solo se permiten letras';
+    if (!(model.invalid && (model.touched || model.dirty))) return '';
+    if (model.hasError('required')) return field === 'nombres' ? 'El nombre es obligatorio.' : 'Los apellidos son obligatorios.';
+    return 'Solo se permiten letras';
+  }
+
+  isFormValid(): boolean {
+    return (
+      this.form.id_rol > 0 &&
+      this.isSoloLetrasValido(this.form.nombres) &&
+      this.isSoloLetrasValido(this.form.apellidos) &&
+      this.form.nombre_usuario.trim().length > 0 &&
+      this.form.correo.trim().length > 0 &&
+      (!!this.selected() || this.password.length >= 6)
+    );
   }
 }

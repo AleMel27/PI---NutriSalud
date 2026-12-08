@@ -8,7 +8,7 @@ import { RouterLink } from '@angular/router';
 import { SelectModule } from 'primeng/select';
 import { InputTextModule } from 'primeng/inputtext';
 import { ButtonModule } from 'primeng/button';
-import { FormsModule } from '@angular/forms';
+import { FormsModule, NgModel } from '@angular/forms';
 import { EstadoAutorizacionPipe } from '../../shared/pipes/estado-autorizacion.pipe';
 import { FechaLimaPipe } from '../../shared/pipes/fecha-lima.pipe';
 import { AuthService } from '../../core/services/auth.service';
@@ -24,6 +24,11 @@ import { AvatarComponent } from '../../shared/components/avatar/avatar.component
   selector: 'app-trabajadores-page', standalone: true,
   imports: [SelectModule, InputTextModule, ButtonModule, RouterLink, EstadoAutorizacionPipe, FechaLimaPipe, FormsModule, IconComponent, AvatarComponent, AccionesClinicasComponent],
   templateUrl: './trabajadores.page.html', styleUrl: '../../shared/data-table/table-filters.css',
+  styles: `
+    .field-label { position: relative; }
+    .input-shell.invalid { border-color: var(--red); background: #fffafa; }
+    .field-error { margin: 0; color: var(--red); font-size: 11px; font-weight: 550; line-height: 1.3; }
+  `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TrabajadoresPage {
@@ -36,6 +41,8 @@ export class TrabajadoresPage {
   readonly saving = signal(false);
   readonly error = signal('');
   readonly formError = signal('');
+  readonly apellidosInvalidAttempt = signal(false);
+  readonly apellidosPattern = '^(?=.*[A-Za-zÁÉÍÓÚáéíóúÜüÑñ])[A-Za-zÁÉÍÓÚáéíóúÜüÑñ ]+$';
   
   readonly canEdit = computed(() => this.auth.user()?.rol === 'ADMINISTRADOR' || this.auth.user()?.rol === 'EVALUADOR');
   readonly isAdmin = computed(() => this.auth.user()?.rol === 'ADMINISTRADOR');
@@ -96,13 +103,21 @@ export class TrabajadoresPage {
     this.estadoVersion++;
     this.autorizaciones.set({});
     this.data.set(null);
-    const filters: FiltroTrabajador = { page, size: 10, activo: boolFilter(this.activeFilter), busqueda: this.search.trim() || undefined, id_empresa: this.companyFilter || undefined, correo_verificado: boolFilter(this.verifiedFilter) };
+    const search = this.search.trim();
+    const tokens = this.searchTokens(search);
+    const filters: FiltroTrabajador = { page, size: 10, activo: boolFilter(this.activeFilter), busqueda: search || undefined, id_empresa: this.companyFilter || undefined, correo_verificado: boolFilter(this.verifiedFilter) };
     try {
-      const result = await this.api.trabajadores(filters);
-      if (page > 1 && result.total_pages < page) {
-        this.loading.set(false);
-        await this.load(Math.max(1, result.total_pages));
-      } else { this.data.set(result); await this.refreshAutorizaciones(); }
+      if (tokens.length > 1) {
+        const result = await this.searchByFullName(page, tokens);
+        this.data.set(result);
+        await this.refreshAutorizaciones();
+      } else {
+        const result = await this.api.trabajadores(filters);
+        if (page > 1 && result.total_pages < page) {
+          this.loading.set(false);
+          await this.load(Math.max(1, result.total_pages));
+        } else { this.data.set(result); await this.refreshAutorizaciones(); }
+      }
     } catch (error) { this.error.set(apiErrorMessage(error)); }
     finally { this.loading.set(false); }
   }
@@ -110,6 +125,7 @@ export class TrabajadoresPage {
     if (!this.canEdit() || this.saving()) return;
     this.selected.set(row);
     this.formError.set('');
+    this.apellidosInvalidAttempt.set(false);
     
     this.form = row ? { id_empresa: row.id_empresa, tipo_documento: row.tipo_documento, numero_documento: row.numero_documento, nombres: row.nombres, apellidos: row.apellidos, fecha_nacimiento: row.fecha_nacimiento, sexo: row.sexo, correo: row.correo, telefono: row.telefono, cargo: row.cargo, area: row.area } : { id_empresa: 0, tipo_documento: 'DNI', numero_documento: '', nombres: '', apellidos: '', fecha_nacimiento: '', sexo: 'M', correo: '', telefono: '', cargo: '', area: '' };
     
@@ -130,6 +146,18 @@ export class TrabajadoresPage {
     if (!datos.id_empresa || !datos.nombres || !datos.apellidos || !datos.correo || !datos.fecha_nacimiento || !datos.numero_documento ||
         (datos.tipo_documento === 'DNI' && !/^[0-9]{8}$/.test(datos.numero_documento))) {
       this.formError.set('Completa los campos requeridos; el DNI debe tener 8 dígitos.'); this.feedback.warn('Completa los campos requeridos; el DNI debe tener 8 dígitos.'); return;
+    }
+    if (!this.isDocumentoValido(datos.tipo_documento, datos.numero_documento)) {
+      const msg = this.documentoErrorMessage(datos.tipo_documento);
+      this.formError.set(msg); this.feedback.warn(msg); return;
+    }
+    if (!this.isApellidosValidos(datos.apellidos)) {
+      const msg = 'Los apellidos solo pueden contener letras';
+      this.formError.set(msg); this.feedback.warn(msg); return;
+    }
+    if (!this.isTelefonoValido(datos.telefono)) {
+      const msg = 'El teléfono debe tener 9 dígitos';
+      this.formError.set(msg); this.feedback.warn(msg); return;
     }
     this.saving.set(true);
     this.formError.set('');
@@ -160,5 +188,153 @@ export class TrabajadoresPage {
     catch (error) { this.error.set(apiErrorMessage(error)); return; }
     finally { this.saving.set(false); }
     await this.load(page);
+  }
+
+  documentMaxLength(tipo: TrabajadorDatos['tipo_documento'] = this.form.tipo_documento): number {
+    return tipo === 'DNI' ? 8 : 9;
+  }
+
+  documentoPattern(tipo: TrabajadorDatos['tipo_documento'] = this.form.tipo_documento): string {
+    if (tipo === 'DNI') return '^[0-9]{8}$';
+    if (tipo === 'CE') return '^[0-9]{1,9}$';
+    return '^[A-Za-z0-9]{1,9}$';
+  }
+
+  private sanitizeDocumento(value: string, tipo: TrabajadorDatos['tipo_documento'] = this.form.tipo_documento): string {
+    const cleaned = tipo === 'PASAPORTE'
+      ? value.replace(/[^A-Za-z0-9]/g, '')
+      : value.replace(/[^0-9]/g, '');
+    return cleaned.slice(0, this.documentMaxLength(tipo));
+  }
+
+  onTipoDocumentoChange(tipo: TrabajadorDatos['tipo_documento'], docModel: NgModel): void {
+    this.form.tipo_documento = tipo;
+    const sanitized = this.sanitizeDocumento(this.form.numero_documento ?? '', tipo);
+    this.form.numero_documento = sanitized;
+    docModel.control.setValue(sanitized);
+    if (sanitized) docModel.control.markAsTouched();
+    queueMicrotask(() => docModel.control.updateValueAndValidity());
+  }
+
+  onDocumentoInput(event: Event, docModel: NgModel): void {
+    const input = event.target as HTMLInputElement;
+    const sanitized = this.sanitizeDocumento(input.value);
+    if (input.value !== sanitized) input.value = sanitized;
+    this.form.numero_documento = sanitized;
+    docModel.control.setValue(sanitized);
+  }
+
+  onApellidosInput(event: Event, apellidosModel: NgModel): void {
+    const input = event.target as HTMLInputElement;
+    const raw = input.value;
+    const sanitized = raw.replace(/[^A-Za-zÁÉÍÓÚáéíóúÜüÑñ ]/g, '');
+    this.apellidosInvalidAttempt.set(raw !== sanitized);
+    if (input.value !== sanitized) input.value = sanitized;
+    this.form.apellidos = sanitized;
+    apellidosModel.control.setValue(sanitized);
+  }
+
+  isDocumentoValido(
+    tipo: TrabajadorDatos['tipo_documento'] = this.form.tipo_documento,
+    valor: string = this.form.numero_documento,
+  ): boolean {
+    const doc = (valor ?? '').trim();
+    return new RegExp(this.documentoPattern(tipo)).test(doc);
+  }
+
+  isApellidosValidos(valor: string = this.form.apellidos): boolean {
+    const apellidos = (valor ?? '').trim();
+    return apellidos.length > 0 && new RegExp(this.apellidosPattern).test(apellidos);
+  }
+
+  documentoErrorMessage(tipo: TrabajadorDatos['tipo_documento'] = this.form.tipo_documento): string {
+    if (tipo === 'DNI') return 'El DNI debe tener 8 dígitos';
+    if (tipo === 'CE') return 'El CE debe tener máximo 9 dígitos';
+    return 'El pasaporte debe tener máximo 9 caracteres alfanuméricos';
+  }
+
+  documentoError(docModel: NgModel): string {
+    if (!(docModel.invalid && (docModel.touched || docModel.dirty))) return '';
+    if (docModel.hasError('required')) return 'El número de documento es obligatorio.';
+    return this.documentoErrorMessage();
+  }
+
+  apellidosError(apellidosModel: NgModel): string {
+    if (this.apellidosInvalidAttempt()) return 'Los apellidos solo pueden contener letras';
+    if (!(apellidosModel.invalid && (apellidosModel.touched || apellidosModel.dirty))) return '';
+    if (apellidosModel.hasError('required')) return 'Los apellidos son obligatorios.';
+    return 'Los apellidos solo pueden contener letras';
+  }
+
+  isFormValid(): boolean {
+    return (
+      this.form.id_empresa > 0 &&
+      this.form.nombres.trim().length > 0 &&
+      this.form.correo.trim().length > 0 &&
+      !!this.form.fecha_nacimiento &&
+      this.isDocumentoValido() &&
+      this.isApellidosValidos() &&
+      this.isTelefonoValido()
+    );
+  }
+
+  onTelefonoInput(event: Event, telefonoModel: NgModel): void {
+    const input = event.target as HTMLInputElement;
+    const sanitized = input.value.replace(/[^0-9]/g, '').slice(0, 9);
+    if (input.value !== sanitized) input.value = sanitized;
+    this.form.telefono = sanitized;
+    telefonoModel.control.setValue(sanitized);
+  }
+
+  isTelefonoValido(valor: string | null = this.form.telefono): boolean {
+    const tel = (valor ?? '').trim();
+    return tel === '' || /^[0-9]{9}$/.test(tel);
+  }
+
+  telefonoError(telefonoModel: NgModel): string {
+    if (!(telefonoModel.invalid && (telefonoModel.touched || telefonoModel.dirty))) return '';
+    return 'El teléfono debe tener 9 dígitos';
+  }
+
+  private normalizeSearchText(value: string): string {
+    return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  }
+
+  private searchTokens(search: string): string[] {
+    return this.normalizeSearchText(search).split(/\s+/).filter(Boolean);
+  }
+
+  private async searchByFullName(page: number, tokens: string[]): Promise<Paginated<Trabajador>> {
+    const anchor = [...tokens].sort((a, b) => b.length - a.length)[0];
+    const allMatches: Trabajador[] = [];
+    for (let current = 1; ; current++) {
+      const batch = await this.api.trabajadores({
+        page: current,
+        size: 100,
+        activo: boolFilter(this.activeFilter),
+        busqueda: anchor,
+        id_empresa: this.companyFilter || undefined,
+        correo_verificado: boolFilter(this.verifiedFilter),
+      });
+      for (const worker of batch.items) {
+        const haystack = this.normalizeSearchText(`${worker.nombres} ${worker.apellidos} ${worker.numero_documento}`);
+        if (tokens.every((token) => haystack.includes(token))) {
+          allMatches.push(worker);
+        }
+      }
+      if (current >= batch.total_pages || !batch.items.length) break;
+    }
+    const pageSize = 10;
+    const total = allMatches.length;
+    const totalPages = Math.ceil(total / pageSize);
+    const safePage = totalPages > 0 ? Math.min(Math.max(1, page), totalPages) : 1;
+    const start = (safePage - 1) * pageSize;
+    return {
+      items: allMatches.slice(start, start + pageSize),
+      page: safePage,
+      size: pageSize,
+      total,
+      total_pages: totalPages,
+    };
   }
 }

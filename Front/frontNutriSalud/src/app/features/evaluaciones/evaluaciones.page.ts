@@ -1,23 +1,34 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { UiFeedbackService } from '../../core/services/ui-feedback.service';
 import { FormsModule } from '@angular/forms';
+import { SelectModule } from 'primeng/select';
 import { EstadoAutorizacionPipe } from '../../shared/pipes/estado-autorizacion.pipe';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { ClinicaService } from '../../core/services/clinica.service';
 import { AdministracionService } from '../../core/services/administracion.service';
 import { AuthService } from '../../core/services/auth.service';
-import { Trabajador } from '../../core/models/administracion.models';
+import { Empresa, Trabajador } from '../../core/models/administracion.models';
 import { Detalle, EstadoMedico, ImcDatos, SaltoDatos } from '../../core/models/clinica.models';
 import { apiErrorMessage } from '../../core/services/api-error';
 import { ahoraLima, decimalValido, fechaApi } from '../../core/services/clinica-form';
 
-@Component({ selector: 'app-evaluaciones-page', standalone: true, imports: [EstadoAutorizacionPipe, FormsModule, RouterLink], templateUrl: './evaluaciones.page.html', changeDetection: ChangeDetectionStrategy.OnPush })
+@Component({
+  selector: 'app-evaluaciones-page',
+  standalone: true,
+  imports: [EstadoAutorizacionPipe, FormsModule, RouterLink, SelectModule],
+  templateUrl: './evaluaciones.page.html',
+  styles: `
+    .eval-select { width: 100%; }
+  `,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
 export class EvaluacionesPage {
   private readonly api = inject(ClinicaService);
   private readonly feedback = inject(UiFeedbackService);
   private readonly admin = inject(AdministracionService);
   private readonly route = inject(ActivatedRoute);
   readonly auth = inject(AuthService);
+  readonly companies = signal<Empresa[]>([]);
   readonly workers = signal<Trabajador[]>([]);
   readonly worker = signal<Trabajador | null>(null);
   readonly status = signal<EstadoMedico | null>(null);
@@ -27,7 +38,15 @@ export class EvaluacionesPage {
   readonly result = signal<Detalle | null>(null);
   readonly original = signal<Detalle | null>(null);
   readonly saved = signal(false);
+  readonly companyOptions = computed(() =>
+    this.companies().map((c) => ({ label: c.razon_social, value: c.id_empresa })),
+  );
+  readonly workerOptions = computed(() =>
+    this.workers().map((w) => ({ label: `${w.nombres} ${w.apellidos}`, value: w.id_trabajador })),
+  );
+  private workersRequestVersion = 0;
   type: 'imc' | 'jump' = 'imc';
+  companyId = 0;
   workerId = 0;
   weight = '';
   height = '';
@@ -57,15 +76,54 @@ export class EvaluacionesPage {
         if ('imc' in detail) this.height = String(detail.talla_m);
         else { this.reach = String(detail.alcance_pie_cm); this.jump = String(detail.alcance_salto_cm); }
       } else this.workerId = Number(q.get('trabajador')) || 0;
-      await this.fetchWorkers(1);
-      if (this.workerId) await this.fetchWorker();
+      this.companies.set(await this.admin.catalogoEmpresas());
+      if (this.workerId) {
+        await this.fetchWorker();
+        const selected = this.worker();
+        if (selected && !this.editing()) {
+          this.companyId = selected.id_empresa;
+          await this.fetchWorkers(this.companyId);
+        }
+      }
       this.ready.set(true);
     } catch (e) { this.error.set(apiErrorMessage(e)); }
     finally { this.busy.set(false); }
   }
-  private async fetchWorkers(page: number): Promise<void> {
-    const data = await this.admin.trabajadores({ page, size: 20, busqueda: this.search.trim() || undefined });
-    this.workers.set(data.items); this.page.set(page); this.pages.set(data.total_pages || 1);
+  private async fetchWorkers(companyId: number): Promise<void> {
+    const version = ++this.workersRequestVersion;
+    if (!companyId) {
+      this.workers.set([]);
+      return;
+    }
+    const items: Trabajador[] = [];
+    for (let page = 1; ; page++) {
+      const data = await this.admin.trabajadores({ page, size: 100, id_empresa: companyId });
+      if (version !== this.workersRequestVersion || this.companyId !== companyId) return;
+      items.push(...data.items.filter((item) => item.id_empresa === companyId));
+      if (page >= data.total_pages || !data.items.length) break;
+    }
+    this.workers.set(items);
+  }
+  async onCompanyChange(nextCompanyId: number | null): Promise<void> {
+    const companyId = nextCompanyId ?? 0;
+    this.companyId = companyId;
+    this.workerId = 0;
+    this.worker.set(null);
+    this.status.set(null);
+    this.result.set(null);
+    this.workers.set([]);
+    this.error.set('');
+    if (!companyId) {
+      this.workersRequestVersion++;
+      return;
+    }
+    this.busy.set(true);
+    try { await this.fetchWorkers(companyId); } catch (e) { this.error.set(apiErrorMessage(e)); }
+    finally { this.busy.set(false); }
+  }
+  onWorkerChange(nextWorkerId: number | null): void {
+    this.workerId = nextWorkerId ?? 0;
+    void this.select();
   }
   private async fetchWorker(): Promise<void> {
     this.worker.set(null); this.status.set(null);
@@ -81,9 +139,9 @@ export class EvaluacionesPage {
     finally { this.busy.set(false); }
   }
   async list(page = 1): Promise<void> {
-    if (this.busy()) return;
+    if (this.busy() || !this.companyId) return;
     this.busy.set(true); this.error.set('');
-    try { await this.fetchWorkers(page); } catch (e) { this.error.set(apiErrorMessage(e)); }
+    try { await this.fetchWorkers(this.companyId); } catch (e) { this.error.set(apiErrorMessage(e)); }
     finally { this.busy.set(false); }
   }
   async setType(type: 'imc' | 'jump'): Promise<void> {

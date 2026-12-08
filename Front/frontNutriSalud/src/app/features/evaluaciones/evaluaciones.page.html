@@ -6,9 +6,47 @@
     @if (busy()) { <p role="status">Procesando…</p> }
     <div class="form-section"><div class="section-number">1</div><div><h2>Trabajador</h2><p>Selecciona a la persona que estás evaluando.</p></div></div>
     @if (!editing()) {
-      <label class="field-label">Buscar trabajador<span class="input-shell"><input name="search" [(ngModel)]="search" [disabled]="busy() || saved()" maxlength="150" /></span></label>
-      <div class="modal-actions"><button type="button" class="secondary-button" (click)="list()" [disabled]="busy() || saved()">Buscar</button><button type="button" class="secondary-button" (click)="list(page()-1)" [disabled]="busy() || saved() || page() <= 1">Anterior</button><button type="button" class="secondary-button" (click)="list(page()+1)" [disabled]="busy() || saved() || page() >= pages()">Siguiente</button></div>
-      <label class="field-label">Trabajador<span class="input-shell"><select name="worker" [(ngModel)]="workerId" (ngModelChange)="select()" [disabled]="busy() || saved()" required><option [ngValue]="0">Seleccionar</option>@if (worker(); as selected) { @if (!workers().includes(selected)) { <option [ngValue]="selected.id_trabajador">{{ selected.nombres }} {{ selected.apellidos }}</option> } } @for (item of workers(); track item.id_trabajador) { @if (item.id_trabajador !== worker()?.id_trabajador || item === worker()) { <option [ngValue]="item.id_trabajador">{{ item.nombres }} {{ item.apellidos }}</option> } }</select></span></label>
+      <div class="field-label">
+        <label for="eval-company">Empresa</label>
+        <p-select
+          inputId="eval-company"
+          name="company"
+          styleClass="eval-select"
+          [options]="companyOptions()"
+          optionLabel="label"
+          optionValue="value"
+          [(ngModel)]="companyId"
+          (ngModelChange)="onCompanyChange($event)"
+          [filter]="true"
+          filterBy="label"
+          placeholder="Selecciona empresa"
+          filterPlaceholder="Buscar empresa..."
+          emptyFilterMessage="No se encontraron empresas"
+          emptyMessage="No hay empresas disponibles"
+          [disabled]="busy() || saved()"
+        />
+      </div>
+      <div class="field-label">
+        <label for="eval-worker">Trabajador</label>
+        <p-select
+          inputId="eval-worker"
+          name="worker"
+          styleClass="eval-select"
+          [options]="workerOptions()"
+          optionLabel="label"
+          optionValue="value"
+          [(ngModel)]="workerId"
+          (ngModelChange)="onWorkerChange($event)"
+          [filter]="true"
+          filterBy="label"
+          placeholder="Selecciona trabajador"
+          filterPlaceholder="Buscar trabajador..."
+          emptyFilterMessage="No se encontraron trabajadores"
+          emptyMessage="No hay trabajadores en esta empresa"
+          [disabled]="busy() || saved() || !companyId"
+          required
+        />
+      </div>
     }
     @if (worker(); as person) { <div class="selected-worker"><div><strong>{{ person.nombres }} {{ person.apellidos }}</strong><p>{{ person.correo_verificado ? 'Correo verificado' : 'Correo sin verificar' }}</p><p>{{ person.activo ? 'Activo' : 'Inactivo' }}</p></div></div> }
     @if (type === 'jump') { <p>Autorización de salto: <strong>{{ status()?.estado | estadoAutorizacion }}</strong></p> }
