@@ -13,6 +13,11 @@ from app.core.config import get_settings
 from app.core.database import check_database_connection, dispose_engine
 from app.core.exceptions import AppError
 from app.utils.respuestas import respuesta_error, respuesta_exitosa
+from app.routers import (auth_router, usuario_router, rol_router, empresa_router, trabajador_router,
+    verificacion_correo_router, autorizacion_salto_vertical_router, evaluacion_router,
+    evaluacion_imc_router, evaluacion_salto_vertical_router, auditoria_router,
+    notificacion_correo_router, catalogo_router, dashboard_router, reporte_router)
+from app.schemas.respuestas import RespuestaError
 
 settings = get_settings()
 logger = logging.getLogger("uvicorn.error")
@@ -104,10 +109,29 @@ def health():
     raise AppError(503, "La base de datos no se encuentra disponible", "BD_NO_DISPONIBLE")
 
 
+# Las rutas se registran sobre FastAPI, no sobre el wrapper CORS.
+for modulo in (auth_router, usuario_router, rol_router, empresa_router, trabajador_router,
+               verificacion_correo_router, autorizacion_salto_vertical_router, evaluacion_imc_router,
+               evaluacion_salto_vertical_router, evaluacion_router, auditoria_router,
+               notificacion_correo_router, catalogo_router, dashboard_router, reporte_router):
+    api.include_router(modulo.router, prefix=settings.API_PREFIX.rstrip('/'), responses={
+        400: {'model': RespuestaError, 'description': 'Solicitud inválida'},
+        401: {'model': RespuestaError, 'description': 'No autenticado'},
+        403: {'model': RespuestaError, 'description': 'Acceso denegado'},
+        404: {'model': RespuestaError, 'description': 'Recurso no encontrado'},
+        409: {'model': RespuestaError, 'description': 'Conflicto'},
+        422: {'model': RespuestaError, 'description': 'Datos no válidos'},
+        429: {'model': RespuestaError, 'description': 'Límite de solicitudes'},
+        500: {'model': RespuestaError, 'description': 'Error interno'},
+        503: {'model': RespuestaError, 'description': 'Servicio no disponible'},
+    })
+
+
 # CORS también debe cubrir los errores 500 generados por FastAPI.
 app = CORSMiddleware(
     api, allow_origins=settings.CORS_ORIGINS,
     allow_credentials=settings.CORS_ALLOW_CREDENTIALS,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type", "Accept"],
+    expose_headers=["Content-Disposition"],
 )

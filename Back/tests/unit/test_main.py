@@ -30,6 +30,10 @@ def api(monkeypatch):
     dispose = MagicMock()
     monkeypatch.setattr(main, "dispose_engine", dispose)
     monkeypatch.setattr(main, "settings", settings)
+    # main puede haberse importado durante la colección de pruebas de routers.
+    monkeypatch.setattr(main.api, "title", settings.APP_NAME)
+    monkeypatch.setattr(main.api, "version", settings.APP_VERSION)
+    monkeypatch.setattr(main.api, "openapi_schema", None)
     application = main.app
     with TestClient(application, raise_server_exceptions=False) as client:
         yield main, main.api, client, dispose
@@ -68,9 +72,12 @@ def test_documentacion(api, path):
     assert api[2].get(path).status_code == 200
 
 
-def test_openapi_solo_infraestructura(api):
+def test_openapi_infraestructura_y_negocio(api):
     schema = api[2].get("/openapi.json").json()
-    assert set(schema["paths"]) == {"/", "/api/v1/health"}
+    assert {"/", "/api/v1/health"} <= set(schema["paths"])
+    assert len(schema["paths"]) == 49
+    assert sum(metodo in {"get", "post", "patch", "put", "delete"}
+               for ruta in schema["paths"].values() for metodo in ruta) == 57
     assert schema["info"]["title"] == "NutriSalud Prueba"
     assert schema["info"]["version"] == "0.2.0"
     assert api[1].debug is False

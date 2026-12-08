@@ -1,8 +1,8 @@
-# NutriSalud — Backend V2
+# NutriSalud — Backend V3
 
 Sistema de Gestión y Monitoreo de Evaluaciones de Salud Ocupacional y Nutricional. Proyecto Integrador del **Grupo 05 de Cibertec**.
 
-El backend cuenta con **13 modelos SQLAlchemy, 69 contratos Pydantic (68 anteriores y un resumen de estado sin datos médicos), 13 repositories implementados y 2039 pruebas unitarias + 307 de integración satisfactorias (2346 en total)**. La infraestructura FastAPI, configuración, conexión síncrona a MySQL, sesiones, endpoints de comprobación y utilidades bcrypt/JWT están implementados. Los once services internos de autenticación, roles, usuarios, auditoría, empresas, trabajadores, OTP, autorización médica y evaluaciones comunes/IMC/salto están implementados; las dependencias de autenticación/RBAC y la protección administrativa están implementadas. Las utilidades Decimal y la consulta de clasificación IMC están implementadas. Routers, datos iniciales, alcances definitivos de consultas y procesamiento/envío de notificaciones siguen pendientes.
+El backend conserva 13 modelos y una Base SQLAlchemy, DDL V3 manual, 14 repositories y los servicios de dominio existentes. La API implementa **55 operaciones de negocio nuevas: 57 operaciones OpenAPI en 49 rutas**, con Bearer/JWT y permisos provisionales explícitos. Dashboard general/clínico, seguimiento y reportes JSON provisionales están implementados. Notificaciones y worker independiente conservan MAIL_ENABLED=False; SMTP real, datos iniciales autorizados, PDF/Excel y carga productiva siguen pendientes. No se presenta como despliegue de producción.
 
 NutriSalud busca reemplazar registros dispersos en documentos y hojas de cálculo por gestión de trabajadores, evaluaciones, historiales y comunicación automática. El alcance académico es la validación en un ambiente de pruebas, sin puesta en producción definitiva.
 
@@ -25,22 +25,67 @@ Arquitectura: `Router → Service → Repository → SQLAlchemy ORM → MySQL`. 
 | Directorio | Estado y responsabilidad |
 | --- | --- |
 | `app/models/` | 13 entidades, enumeraciones y relaciones bidireccionales implementadas |
-| `app/schemas/` | 69 contratos: dominio, filtros, paginación, respuestas y resumen de estado médico; dashboard/reporte pendientes |
+| `app/schemas/` | Contratos previos, 18 estadísticos y contratos API separados para dashboard, consultas y resumen seguro de notificaciones |
 | `app/core/database.py` | Una Base compartida; engine y sesiones síncronos diferidos, comprobación de conexión y cierre del pool |
 | `app/core/config.py` | Settings centralizado con validación, secretos protegidos y URL estructurada |
-| `app/core/security.py` | Hash/verificación bcrypt y JWT; autenticación/RBAC en dependencies; routers de negocio pendientes |
+| `app/core/security.py` | Hash/verificación bcrypt y JWT; autenticación/RBAC aplicados por dependencies y servicios |
 | `app/core/exceptions.py` | AppError independiente de HTTP/BD |
 | `app/utils/paginacion.py` | Offset, total de páginas y construcción de resultados con DTO públicos |
 | `app/utils/respuestas.py` | Sobres JSON satisfactorios y de error, sin serializadores propios |
 | `app/utils/calculos.py` | IMC, altura y estimación de potencia Sayers con Decimal y ROUND_HALF_UP |
 | `app/main.py` | FastAPI, lifespan, CORS, endpoints y cuatro manejadores globales seguros |
-| `app/repositories/` | 13 repositories ORM síncronos; dashboard permanece vacío |
-| `app/services/` | Once services: auth, rol, usuario, auditoría, empresa, trabajador, OTP, autorización médica y evaluaciones comunes/IMC/salto; procesamiento de notificaciones pendiente |
+| `app/repositories/` | 14 repositories ORM síncronos; dashboard con 11 funciones de lectura |
+| `app/services/` | 16 módulos implementados: 12 de dominio previos y dashboard, reportes JSON, catálogos y consulta segura de notificaciones |
 | `app/dependencies/` | Usuario actual desde Bearer/JWT y MySQL; exigencia parametrizada de roles oficiales |
-| `app/routers/` | Preparación; sin endpoints de negocio |
-| `app/templates/emails/` | Verificación OTP implementada con autoescape Jinja2; resultados/correcciones pendientes |
+| `app/routers/` | 15 routers registrados en main.api; validación Query/body, roles y DTO públicos |
+| `app/templates/emails/` | OTP y resultados/correcciones con autoescape Jinja2; SMTP real pendiente |
 | `tests/unit/` | Pruebas de dominio, infraestructura, seguridad, respuestas y 13 repositories; sin MySQL |
-| `tests/integration/` | 307 casos MySQL reales: persistencia, services, RBAC, atomicidad y concurrencia; datos exclusivos de nutrisalud_test_db |
+| `tests/integration/` | 421 casos en la última referencia global de repository; no ejecutados durante la implementación HTTP |
+
+## Datos mínimos de desarrollo
+
+Desde Back, con `.venv` y configuración existentes:
+
+```powershell
+.\.venv\Scripts\python.exe -B scripts/seed.py
+```
+
+Carga expresamente autorizada para nutrisalud_db: roles ADMINISTRADOR/MEDICO_OCUPACIONAL/EVALUADOR, tipos IMC/SALTO_VERTICAL, seis categorías IMC documentadas y administrador inicial. Verifica configuración de desarrollo y nombre real de base mediante SELECT DATABASE(); exige MAIL_ENABLED=False. Contraseña solicitada dos veces mediante getpass, sin literal ni logs; bcrypt existente. Consulta antes de insertar, no asume IDs ni actualiza usuarios/passwords/catálogos; ante conflictos aborta. Commit único, rollback y cierre seguro. No DDL ni datos ficticios de negocio. El script está probado con mocks (13/13); la carga real y la creación del administrador todavía no se han ejecutado. Luego usar POST /api/v1/auth/login en Swagger y Authorize con el token devuelto.
+
+## API REST y Swagger — 04/12/2026
+
+Con el entorno y `.env` existentes, ejecutar manualmente desde Back:
+
+```powershell
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
+```
+
+Abrir http://127.0.0.1:8000/docs. Usar `POST /api/v1/auth/login` con una cuenta existente y activa; introducir el access_token en **Authorize**. No existe registro público ni se creó administrador/catálogo inicial. OpenAPI: http://127.0.0.1:8000/openapi.json; 57 operaciones, 49 rutas, IDs únicos. `API_PREFIX` puede cambiar el prefijo.
+
+| Rutas bajo `/api/v1` | Operaciones y acceso provisional |
+| --- | --- |
+| `/auth/login`, `/auth/me`, `/auth/password` | Login público; perfil y contraseña propios autenticados |
+| `/usuarios`, `/usuarios/{id_usuario}` y `/activar`, `/desactivar` | Listado/consulta/alta/actualización/estado: administrador |
+| `/roles`, `/roles/{id_rol}` | Consulta: administrador |
+| `/empresas`, `/empresas/por-ruc/{ruc}`, `/empresas/{id_empresa}` y estados | Lectura autenticada; escritura: administrador |
+| `/trabajadores`, `/trabajadores/por-documento`, `/trabajadores/{id_trabajador}` y estados | Lectura autenticada; alta/actualización: administrador/evaluador; estado: administrador |
+| `/verificaciones-correo/solicitar`, `/reenviar`, `/confirmar` | Administrador/evaluador; SMTP real sigue deshabilitado |
+| `/autorizaciones-salto-vertical` y `/trabajador/{id_trabajador}/estado`, `/historial` | Decisión/historial: médico; estado autenticado, reducido para no médicos |
+| `/evaluaciones` y `/trabajador/{id_trabajador}/historial`, `/{id_evaluacion}` | Médico/evaluador; evaluador solo propias, sin observaciones |
+| `/evaluaciones/imc`, `/evaluaciones/imc/{id_evaluacion}` | Registro/consulta/corrección: médico/evaluador con restricciones del servicio |
+| `/evaluaciones/salto-vertical`, `/evaluaciones/salto-vertical/{id_evaluacion}` | Registro/consulta/corrección: médico/evaluador con autorización aplicable |
+| `/auditorias`, `/auditorias/{id_auditoria}` | Administrador; detalle siempre null |
+| `/notificaciones-correo`, `/notificaciones-correo/{id_notificacion}` | Administrador/médico; solo resumen sin destinatario, tokens ni contenido |
+| `/catalogos/tipos-evaluacion`, `/catalogos/clasificaciones-imc` y `/{id}` correspondiente | Consulta autenticada |
+| `/dashboard/general` | Administrador/médico; administrador sin filtros individuales ni sexo |
+| `/dashboard/imc`, `/salto-vertical`, `/trabajadores/{id_trabajador}/seguimiento` | Solo médico |
+| `/reportes/general`, `/imc`, `/salto-vertical` | Descargas JSON; mismos permisos que dashboard; no PDF/Excel |
+
+Filtros y paginación por Query; altas201, consultas/actualizaciones200; éxito success/message/data y errores success/message/code. Reportes sin envoltorio, Content-Disposition y Cache-Control:no-store; CORS expone Content-Disposition. No publicar reservas/SMTP ni reenvío manual de resultados.
+
+Dashboard: HISTORIAL por defecto; clínica admite últimas en período/hasta corte. Rango por defecto90 días, máximo366 con desde; máximo50000 observaciones y367 intervalos; rechazos422 sin truncar. NumPy/Pandas calculan tras materializar y rollback, sin cerrar la sesión ajena. Cohorte por registro/maduración300s; evidencia REGISTRAR_EVALUACION vinculada a evaluación/registrador/fechas. Si falta evidencia, notificaciones=null y se informa solo cohorte demostrada y evaluaciones_sin_evidencia; no se infiere elegibilidad desde flags actuales. Auditorías importadas que imiten ese evento requieren validación de procedencia independiente.
+
+Prueba final específica: `.pytest_cache/nutri-endpoints-focused.xml` (432/432). Modelos, repositories, servicios previos, worker, cálculos, OTP, .env y dependencias conservados. Sin suite global, cobertura nueva, DDL, escrituras principales ni correos reales.
 
 ## Modelo de datos: 13 tablas
 
@@ -184,7 +229,7 @@ Este comando utiliza `APP_HOST` y `APP_PORT` de Settings. Para los valores local
 | http://127.0.0.1:8000/redoc | ReDoc |
 | http://127.0.0.1:8000/openapi.json | Especificación OpenAPI |
 
-`API_PREFIX` determina la ruta de health. El endpoint raíz y el inicio de la aplicación funcionan aunque MySQL esté apagado. Health es síncrono y FastAPI lo ejecuta en su pool de hilos; no bloquea directamente el event loop. No expone excepciones, usuario MySQL, contraseñas ni URL de conexión. Raíz, health y errores JSON adoptan el estándar success/message/data o success/message/code descrito abajo. Los errores 422 mantienen un mensaje general, sin entradas, claves, contextos ni mensajes del cliente. Angular deberá leer data para respuestas satisfactorias y message/code para errores; ya no se utiliza detail ni se obtiene una lista de campos. FastAPI mantiene desactivadas las trazas HTTP incluso si DEBUG está activo.
+`API_PREFIX` determina las rutas de negocio y health. El endpoint raíz y el inicio de la aplicación funcionan aunque MySQL esté apagado. Health es síncrono y FastAPI lo ejecuta en su pool de hilos; no bloquea directamente el event loop. No expone excepciones, usuario MySQL, contraseñas ni URL de conexión. Raíz, health y errores JSON adoptan el estándar success/message/data o success/message/code descrito abajo. Los errores 422 mantienen un mensaje general, sin entradas, claves, contextos ni mensajes del cliente. Angular deberá leer data para respuestas satisfactorias y message/code para errores; ya no se utiliza detail ni se obtiene una lista de campos. FastAPI mantiene desactivadas las trazas HTTP incluso si DEBUG está activo.
 
 CORS usa los orígenes configurados: actualmente solo `http://localhost:4200`, con credenciales. `CORS_ORIGINS` se lee exclusivamente como lista JSON mediante Pydantic Settings; desde Python se proporciona una lista. No se interpretan cadenas separadas por comas ni se validan manualmente las URLs de esta configuración interna. Se rechazan comodines con credenciales y CORSMiddleware aplica su comparación de orígenes. El usuario debe configurar orígenes exactos autorizados; no se agregan orígenes automáticamente. Se habilitan GET, POST, PUT, PATCH, DELETE y OPTIONS y headers Authorization, Content-Type y Accept. CORS controla acceso desde navegadores; la autenticación sigue pendiente.
 
@@ -212,15 +257,15 @@ Inicio real de Uvicorn y las cinco URLs anteriores verificados correctamente; he
 .\.venv\Scripts\python.exe -m pytest tests/ -q --cov=app --cov-branch --cov-report=term-missing --cov-report=html --cov-report=json:.pytest_cache/nutri-evaluaciones-coverage.json
 ```
 
-Resultado actual tras services de evaluaciones (03/12/2026): **2039 unitarias + 307 de integración = 2346 satisfactorias; 0 fallidas, errores, omitidas o xfail finales**. Las 2188 identidades anteriores se conservaron; se añadieron 101 unitarias y 57 de integración. Duraciones: 16.81 s unitarias, 32.61 s integración y 51.95 s conjuntas con cobertura.
+Resultado histórico de la etapa de services de evaluaciones (03/12/2026): **2039 unitarias + 307 de integración = 2346 satisfactorias; 0 fallidas, errores, omitidas o xfail finales**. Las 2188 identidades anteriores se conservaron; se añadieron 101 unitarias y 57 de integración. Duraciones: 16.81 s unitarias, 32.61 s integración y 51.95 s conjuntas con cobertura.
 
-Cobertura general de `app`: **2560/2562 líneas (99.92 %) y 517/518 ramas (99.81 %)**; combinada 99.90 %. Los tres services nuevos: **274/274 líneas y 54/54 ramas, 100 %**. Sus tres repositories: **98/98 líneas y 28/28 ramas, 100 %**. Persisten las dos líneas/una rama históricas de `_common.py`/`auditoria.py` y 54 exclusiones predeterminadas. Sin nuevos skips, xfails o exclusiones. HTML: `htmlcov/index.html`; JSON: `.pytest_cache/nutri-evaluaciones-coverage.json`; XML: `nutri-evaluaciones-unit.xml`, `nutri-evaluaciones-integration.xml` y `nutri-evaluaciones-all.xml` en `.pytest_cache/`. Los módulos vacíos no representan funcionalidades implementadas.
+Cobertura histórica de esa etapa de `app`: **2560/2562 líneas (99.92 %) y 517/518 ramas (99.81 %)**; combinada 99.90 %. Los tres services nuevos: **274/274 líneas y 54/54 ramas, 100 %**. Sus tres repositories: **98/98 líneas y 28/28 ramas, 100 %**. Persisten las dos líneas/una rama históricas de `_common.py`/`auditoria.py` y 54 exclusiones predeterminadas. Sin nuevos skips, xfails o exclusiones. HTML: `htmlcov/index.html`; JSON: `.pytest_cache/nutri-evaluaciones-coverage.json`; XML: `nutri-evaluaciones-unit.xml`, `nutri-evaluaciones-integration.xml` y `nutri-evaluaciones-all.xml` en `.pytest_cache/`. Los módulos vacíos no representan funcionalidades implementadas.
 
 El marcador tests/unit/schemas/__init__.py continúa distinguiendo los módulos homónimos de schemas y utils. No hacen falta nuevas opciones de importación ni cambios de configuración de Pytest.
 
 La suite emite una advertencia de deprecación de Starlette por el TestClient con HTTPX instalado. No es un fallo; no se instalaron dependencias ni se ocultó la advertencia. Se conservan requirements.txt y el entorno virtual.
 
-La auditoría de repositories queda formalmente cerrada con sus dos correcciones aprobadas. Los DTO, filtros, paginación y pruebas fundamentales de integración están implementados; los ocho services internos están implementados; las nueve reglas de seguridad ya están aprobadas y la protección administrativa está implementada; siguen pendientes los routers y los permisos restantes propuestos, manteniendo el código minimalista. Continúan pendientes la integración HTTP de identidad/autorización y alcances definitivos, configuración real autorizada de SMTP, ejecutor de notificaciones, dashboard y reportes. No se anticipan esas implementaciones ni se realizan commits/push.
+Estado HTTP al 04/12/2026: 432/432 pruebas específicas aprobadas (19 nuevas y 413 previas), 1 advertencia Starlette/HTTPX, 11.93 s. No se ejecutó la suite global ni integración ni se recalculó cobertura. La cobertura de repository posterior (99.42 % líneas/98.64 % ramas globales) es histórica y no mide los endpoints nuevos. Pendientes: datos iniciales autorizados, SMTP real, carga productiva y reportes PDF/Excel.
 
 
 ## Respuestas JSON y excepciones
@@ -514,7 +559,7 @@ Solo las violaciones de unicidad de restricciones identificadas se traducirán a
 
 ## Repositories implementados
 
-Se implementaron los 13 archivos existentes de entidades en app/repositories/, con **487 líneas físicas, 57 funciones públicas y 7 auxiliares privados de filtros**. repositories/__init__.py y dashboard_repository.py siguen vacíos. La implementación original incorporó 13 módulos de pruebas y una fixture sencilla de sesión dentro de tests/unit/repositories/. Este cierre adapta únicamente los dos módulos de pruebas autorizados, conservando sus casos y añadiendo dos regresiones; modelos, esquemas, infraestructura, seguridad y credenciales permanecen intactos.
+Se implementaron los 13 archivos existentes de entidades en app/repositories/, con **487 líneas físicas, 57 funciones públicas y 7 auxiliares privados de filtros**. repositories/__init__.py permanece como marcador; dashboard_repository.py ya implementa 11 funciones de lectura (cierre posterior del 03/12/2026). La implementación original incorporó 13 módulos de pruebas y una fixture sencilla de sesión dentro de tests/unit/repositories/. Este cierre adapta únicamente los dos módulos de pruebas autorizados, conservando sus casos y añadiendo dos regresiones; modelos, esquemas, infraestructura, seguridad y credenciales permanecen intactos.
 
 Las funciones reciben Session y devuelven entidades ORM/None, listas o cantidades; no respuestas HTTP. registrar usa add y flush. actualizar persiste entidades vinculadas a la misma sesión: usuario/empresa/trabajador llegan modificados por el service; cabecera, detalles, verificación y notificación aceptan atributos explícitos. No hay commit, rollback, cierre de sesión, SQL manual ni captura/traducción indiscriminada de errores. Los services controlarán transacciones y validaciones; con autoflush=False deberán hacer flush antes de consultas que necesiten cambios pendientes. flush afecta a todos los cambios pendientes de la sesión. No se hace refresh innecesario ni se adjuntan objetos detached automáticamente.
 
@@ -847,9 +892,9 @@ Resultados verificados: IMC para 50/75/85/100/115/130 kg con 1.75 m → 16.33/24
 
 `clasificacion_imc_repository.buscar_por_imc(db, imc)` añade una consulta ORM, mínimo <= IMC < máximo, LIMIT 2 y one_or_none. Devuelve entidad/None; rangos solapados producen MultipleResultsFound nativo, sin seleccionar arbitrariamente la primera fila. No confirma, revierte ni cierra sesiones. El futuro service debe mapear tanto ausencia como ambigüedad a **409/CLASIFICACION_NO_DISPONIBLE**. El repository pasa de 13 a 23 líneas; las interfaces buscar_por_id/listar se conservan. No se codifican categorías/rangos en producción ni se agrega administración del catálogo.
 
-### Catálogo propuesto para carga manual posterior
+### Catálogo IMC autorizado para desarrollo
 
-No se insertó en nutrisalud_db. Referencias para adultos sujetas a validación médica:
+Carga de desarrollo autorizada el04/12/2026 mediante `scripts/seed.py`, todavía sin ejecutar. Se conservan los intervalos documentados; validación médica para uso clínico pendiente:
 
 | nombre | imc_minimo inclusivo | imc_maximo exclusivo | orden |
 | --- | ---: | ---: | ---: |
