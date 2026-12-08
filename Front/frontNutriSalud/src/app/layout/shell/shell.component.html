@@ -37,13 +37,17 @@
         <p>Consulta la guía del sistema.</p>
         <button type="button" (click)="openHelp()">Abrir centro de ayuda</button>
       </div>
-      <button type="button" class="profile-button" (click)="openProfile()">
+      <a class="profile-button" routerLink="/perfil" routerLinkActive="active">
         <app-avatar initials="VR" color="purple" [small]="true" />
         <span>
           <strong>Dra. Valeria Ruiz</strong>
-          <small>Médico ocupacional</small>
+          <small>Médica ocupacional</small>
         </span>
         <app-icon name="chevron" [size]="16" />
+      </a>
+      <button type="button" class="logout-button" (click)="logout()">
+        <app-icon name="arrow" [size]="16" />
+        <span>Cerrar sesión</span>
       </button>
     </div>
   </aside>
@@ -66,11 +70,60 @@
         type="button"
         class="icon-button notification-button"
         aria-label="Notificaciones"
+        [attr.aria-expanded]="notificationsOpen()"
+        [attr.aria-controls]="notificationsOpen() ? 'notification-panel' : null"
         (click)="openNotifications()"
+        (keydown.escape)="closeNotifications()"
       >
         <app-icon name="bell" [size]="20" />
-        <i></i>
+        @if (state.notifications().length > 0) {
+          <i></i>
+        }
       </button>
+      @if (notificationsOpen()) {
+        <section
+          class="notification-panel"
+          id="notification-panel"
+          aria-label="Notificaciones"
+          (keydown.escape)="closeNotifications()"
+        >
+          <div class="notification-heading">
+            <strong>Notificaciones</strong>
+            <button type="button" aria-label="Cerrar notificaciones" (click)="closeNotifications()">
+              ×
+            </button>
+          </div>
+          @if (state.notifications().length > 0) {
+            <ul class="notification-list">
+              @for (worker of state.notifications(); track worker.id) {
+                <li>
+                  <a
+                    class="notification-item"
+                    routerLink="/trabajadores"
+                    (click)="closeNotifications()"
+                  >
+                    <span class="notification-icon">
+                      <app-icon name="activity" [size]="17" />
+                    </span>
+                    <span>
+                      <strong>
+                        {{
+                          worker.status === 'Prioritario'
+                            ? 'Revisión prioritaria'
+                            : 'Seguimiento requerido'
+                        }}
+                      </strong>
+                      <small>{{ worker.name }} · {{ worker.company }}</small>
+                    </span>
+                  </a>
+                </li>
+              }
+            </ul>
+          } @else {
+            <p class="notification-empty">No hay notificaciones.</p>
+          }
+        </section>
+      }
     </div>
 
     <main>

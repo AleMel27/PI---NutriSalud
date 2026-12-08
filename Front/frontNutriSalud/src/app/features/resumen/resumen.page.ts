@@ -14,6 +14,12 @@ import { IconComponent } from '../../shared/components/icon/icon.component';
 })
 export class ResumenPage {
   readonly state = inject(NutriSaludStateService);
+  readonly todayLabel = new Intl.DateTimeFormat('es-ES', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  }).format(new Date());
 
   readonly selectedCompany = signal<string>('Todas las empresas');
   readonly selectedPeriod = signal<string>('Últimos 6 meses');

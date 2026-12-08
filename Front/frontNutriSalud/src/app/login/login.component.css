@@ -1,0 +1,139 @@
+.login-page {
+  min-height: 100vh;
+  padding: 24px 16px;
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(circle at top left, rgba(22, 130, 99, 0.12), transparent 42%),
+    radial-gradient(circle at bottom right, rgba(53, 169, 125, 0.1), transparent 40%),
+    var(--system-background);
+}
+
+.login-card {
+  width: min(440px, 100%);
+  padding: 32px 28px;
+  border-radius: 18px;
+}
+
+.login-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 24px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--separator);
+}
+
+.login-brand-mark {
+  width: 42px;
+  height: 42px;
+  flex: 0 0 auto;
+  border-radius: 12px;
+}
+
+.login-brand-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.login-brand-text strong {
+  font-size: 16px;
+  letter-spacing: -0.02em;
+  color: var(--label);
+}
+
+.login-brand-text small {
+  margin-top: 2px;
+  font-size: 11px;
+  color: var(--secondary-label);
+}
+
+.login-heading {
+  margin-bottom: 22px;
+}
+
+.login-heading h1 {
+  font-size: 26px;
+}
+
+.login-heading .subtitle {
+  margin-top: 6px;
+  font-size: 13px;
+}
+
+.login-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.login-input {
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.login-input:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(22, 130, 99, 0.14);
+}
+
+.login-input.invalid {
+  border-color: var(--red);
+  background: #fffafa;
+}
+
+.login-input.invalid:focus-within {
+  box-shadow: 0 0 0 3px rgba(215, 0, 21, 0.12);
+}
+
+.toggle-password {
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 7px;
+  color: var(--accent);
+  background: var(--accent-soft);
+  font-size: 11px;
+  font-weight: 650;
+  flex-shrink: 0;
+}
+
+.toggle-password:hover {
+  background: #d7eee2;
+}
+
+.field-error {
+  margin: 0;
+  color: var(--red);
+  font-size: 11px;
+  font-weight: 550;
+}
+
+.auth-error {
+  padding: 11px 13px;
+  border: 1px solid rgba(215, 0, 21, 0.22);
+  border-radius: 10px;
+  color: var(--red);
+  background: var(--red-soft);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.login-submit {
+  width: 100%;
+  margin-top: 6px;
+  min-height: 44px;
+}
+
+@media (max-width: 500px) {
+  .login-card {
+    padding: 24px 20px;
+  }
+}
