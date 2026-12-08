@@ -1,5 +1,5 @@
 import { DataTableComponent } from '../../shared/data-table/data-table.component';
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { SelectModule } from 'primeng/select';
 import { InputTextModule } from 'primeng/inputtext';
 import { ButtonModule } from 'primeng/button';
@@ -11,13 +11,17 @@ import { intervalo } from '../../core/services/analitica-form';
 import { Empresa, Trabajador } from '../../core/models/administracion.models';
 import { DashboardImc, DashboardSalto, Seguimiento, FiltrosAnalitica } from '../../core/models/analitica.models';
 import { EstadisticaTablaComponent } from './estadistica-tabla.component';
-@Component({ selector: 'app-estadisticas-page', standalone: true, imports: [SelectModule, InputTextModule, ButtonModule, DataTableComponent, FormsModule, EstadisticaTablaComponent], templateUrl: './estadisticas.page.html', styleUrl: '../../shared/data-table/table-filters.css', changeDetection: ChangeDetectionStrategy.OnPush })
+import { ChartPanelComponent } from '../../shared/charts/chart-panel.component';
+import { IndividualChartsComponent } from '../../shared/charts/individual-charts.component';
+import { distributionChart } from '../../shared/charts/clinical-charts';
+@Component({ selector: 'app-estadisticas-page', standalone: true, imports: [ChartPanelComponent, IndividualChartsComponent, SelectModule, InputTextModule, ButtonModule, DataTableComponent, FormsModule, EstadisticaTablaComponent], templateUrl: './estadisticas.page.html', styleUrl: '../../shared/data-table/table-filters.css', changeDetection: ChangeDetectionStrategy.OnPush })
 export class EstadisticasPage {
   private readonly api = inject(AnaliticaService);
   private readonly admin = inject(AdministracionService);
   readonly empresas = signal<Empresa[]>([]);
   readonly trabajadores = signal<Trabajador[]>([]);
   readonly imc = signal<DashboardImc | null>(null);
+  readonly distribution = computed(() => { const d = this.imc(); return d ? distributionChart(d.clasificaciones) : null; });
   readonly salto = signal<DashboardSalto | null>(null);
   readonly seguimiento = signal<Seguimiento | null>(null);
   readonly loading = signal(false);

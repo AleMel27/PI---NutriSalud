@@ -1,0 +1,19 @@
+<section class="chart-panel">
+  <header><h2>{{ panel().title }}</h2><p>{{ panel().subtitle }}</p></header>
+  @if (panel().empty) {
+    <div class="empty" role="status">{{ panel().emptyMessage || 'Sin datos disponibles.' }}</div>
+  } @else {
+    <p-chart [type]="panel().type" [data]="panel().data" [options]="options()" height="260px" [ariaLabel]="panel().title" />
+    <details class="values"><summary>Consultar valores exactos</summary>
+      <div class="table-scroll"><table><thead><tr><th scope="col">Categoría</th>
+        @for (dataset of panel().data.datasets; track $index) { <th scope="col">{{ dataset.label || 'Valor' }}</th> }
+      </tr></thead><tbody>
+        @for (label of panel().data.labels; track $index; let i = $index) {
+          <tr><th scope="row">{{ label }}</th>@for (dataset of panel().data.datasets; track $index) {
+            <td>{{ dataset.data[i] ?? '—' }}{{ dataset.data[i] != null ? (panel().percentage ? ' %' : panel().unit ? ' ' + panel().unit : '') : '' }}</td>
+          }</tr>
+        }
+      </tbody></table></div>
+    </details>
+  }
+</section>

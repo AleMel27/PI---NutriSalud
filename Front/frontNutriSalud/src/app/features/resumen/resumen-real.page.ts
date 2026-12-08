@@ -1,17 +1,17 @@
-import { DataTableComponent } from '../../shared/data-table/data-table.component';
-import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
+import { ChartPanelComponent } from '../../shared/charts/chart-panel.component';
+import { dashboardCharts } from './dashboard-charts';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize } from 'rxjs';
 import { AuthService } from '../../core/services/auth.service';
 import { DashboardService } from '../../core/services/dashboard.service';
 import { DashboardGeneral } from '../../core/models/dashboard.models';
 import { apiErrorMessage } from '../../core/services/api-error';
-import { IconComponent } from '../../shared/components/icon/icon.component';
 
 @Component({
   selector: 'app-resumen-real-page', standalone: true,
-  imports: [DataTableComponent, IconComponent],
-  templateUrl: './resumen-real.page.html',
+  imports: [ChartPanelComponent],
+  templateUrl: './resumen-real.page.html', styleUrl: './resumen-real.page.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ResumenRealPage {
@@ -19,6 +19,7 @@ export class ResumenRealPage {
   private readonly dashboard = inject(DashboardService);
   private readonly destroyRef = inject(DestroyRef);
   readonly data = signal<DashboardGeneral | null>(null);
+  readonly panels = computed(() => { const d = this.data(); return d ? dashboardCharts(d) : []; });
   readonly loading = signal(false);
   readonly error = signal('');
   readonly todayLabel = new Intl.DateTimeFormat('es-PE', {

@@ -23,12 +23,7 @@
 @if (imc(); as d) {
   <app-estadistica-tabla titulo="IMC" unidad="kg/m²" [resumen]="d.imc" [evolucion]="d.evolucion_imc" [empresas]="d.empresas_imc" />
   <app-estadistica-tabla titulo="Peso" unidad="kg" [resumen]="d.peso_kg" [evolucion]="d.evolucion_peso" [empresas]="d.empresas_peso" />
-  <section class="card" style="padding:20px"><h3>Distribución por clasificación IMC</h3>
-    @for (c of d.clasificaciones; track c.id_clasificacion) {
-      <p>{{ c.nombre }} · {{ c.cantidad }} observaciones · {{ c.porcentaje == null ? '—' : c.porcentaje + ' %' }}</p>
-      <div style="height:10px;background:#e8efeb;border-radius:6px;overflow:hidden"><div style="height:100%;background:var(--accent)" [style.width.%]="c.porcentaje ?? 0"></div></div>
-    } @empty { <p>Sin clasificaciones disponibles.</p> }
-  </section>
+  @if (distribution(); as panel) { <app-chart-panel [panel]="panel" /> }
 }
 @if (salto(); as d) {
   <app-estadistica-tabla titulo="Altura del salto" unidad="cm" [resumen]="d.altura_salto_cm" [evolucion]="d.evolucion_altura" [empresas]="d.empresas_altura" />
@@ -36,6 +31,7 @@
 }
 @if (seguimiento(); as d) {
   <section class="card" style="padding:20px"><h3>Seguimiento del trabajador #{{ d.id_trabajador }}</h3><p class="subtitle">{{ d.filtros.desde }} a {{ d.filtros.hasta }} (exclusivo)</p>
+    <app-individual-charts [data]="d" />
     <p>Variación absoluta / porcentual entre primera y última medición:</p>
     <app-data-table label="Variaciones" [rows]="[{nombre:'Peso en IMC (kg)', valor:d.peso_imc}, {nombre:'IMC (kg/m²)', valor:d.imc}, {nombre:'Peso en salto (kg)', valor:d.peso_salto}, {nombre:'Altura (cm)', valor:d.altura_salto}, {nombre:'Potencia estimada (W)', valor:d.potencia_pico}]" [columns]="3" empty="No se encontraron registros." [size]="20" [localPagination]="false">
 <ng-template #tableHeader><tr><th>Indicador</th><th>Absoluta</th><th>Porcentual (%)</th></tr></ng-template>

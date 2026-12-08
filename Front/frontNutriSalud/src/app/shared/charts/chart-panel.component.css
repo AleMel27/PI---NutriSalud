@@ -1,0 +1,11 @@
+:host { display:block; min-width:0; }
+.chart-panel { background:#fff; border:1px solid #e0e8e3; border-radius:16px; padding:clamp(16px,2vw,24px); min-width:0; box-shadow:0 5px 18px #173b3010; }
+header { margin-bottom:16px; }
+h2 { font-size:1.05rem; margin:0 0 6px; color:#193c30; }
+p { margin:0; color:#60776d; font-size:.85rem; line-height:1.5; }
+.empty { min-height:260px; display:grid; place-items:center; text-align:center; color:#60776d; padding:20px; }
+.values { margin-top:12px; color:#35594d; font-size:.85rem; }
+summary { cursor:pointer; padding:8px 0; }
+.table-scroll { overflow-x:auto; }
+table { width:100%; border-collapse:collapse; text-align:left; }
+th,td { padding:8px; border-bottom:1px solid #e0e8e3; font-size:.85rem; }

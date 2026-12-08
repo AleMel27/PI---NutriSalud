@@ -4,6 +4,7 @@
 <ng-template #tableHeader><tr><th>Promedio</th><th>Mediana</th><th>Mínimo</th><th>Máximo</th><th>Desv. estándar</th><th>P25</th><th>P50</th><th>P75</th></tr></ng-template>
 <ng-template #tableBody let-row><tr><td>{{ row.promedio ?? '—' }}</td><td>{{ row.mediana ?? '—' }}</td><td>{{ row.minimo ?? '—' }}</td><td>{{ row.maximo ?? '—' }}</td><td>{{ row.desviacion_estandar ?? '—' }}</td><td>{{ row.percentil_25 ?? '—' }}</td><td>{{ row.percentil_50 ?? '—' }}</td><td>{{ row.percentil_75 ?? '—' }}</td></tr></ng-template>
 </app-data-table>
+  <div class="grid mt-3 mb-3">@for (panel of panels(); track panel.title) { <div class="col-12 lg:col-6"><app-chart-panel [panel]="panel" /></div> }</div>
   <h3 style="margin-top:20px">Evolución por período</h3>
   <app-data-table label="Evolución por período" [rows]="evolucion()" [columns]="6" empty="Sin observaciones." [size]="20" [searchFields]="['desde', 'hasta', 'evaluaciones', 'trabajadores_unicos', 'resumen.promedio', 'resumen.mediana']">
 <ng-template #tableHeader><tr><th>Desde (Lima)</th><th>Hasta exclusivo</th><th>Evaluaciones</th><th>Trabajadores únicos</th><th>Promedio</th><th>Mediana</th></tr></ng-template>

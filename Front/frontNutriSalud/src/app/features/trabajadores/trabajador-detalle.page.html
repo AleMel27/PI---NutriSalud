@@ -38,6 +38,7 @@
             @if (tabError() && tab() === 'seguimiento') { <p role="alert">{{ tabError() }}</p> }
             @if (tabBusy()) { <p role="status">Cargando seguimiento…</p> }
             @if (follow(); as data) {
+              <app-individual-charts [data]="data" />
               <div class="grid mt-2"><div class="col-12 md:col-6"><div class="metric-box"><small>Último IMC</small><strong>{{ data.ultima_imc?.imc ?? 'Sin mediciones' }}</strong></div></div><div class="col-12 md:col-6"><div class="metric-box"><small>Última potencia estimada (W)</small><strong>{{ data.ultima_salto?.potencia_pico_w ?? 'Sin mediciones' }}</strong></div></div></div>
               <h3>Mediciones IMC</h3><app-data-table [rows]="data.serie_imc" [columns]="3" label="Mediciones IMC"><ng-template #tableHeader><tr><th>Fecha</th><th>Peso (kg)</th><th>IMC</th></tr></ng-template><ng-template #tableBody let-row><tr><td>{{ row.fecha_evaluacion | fechaLima }}</td><td>{{ row.peso_kg }}</td><td>{{ row.imc }}</td></tr></ng-template></app-data-table>
               <h3 class="mt-3">Mediciones de salto</h3><app-data-table [rows]="data.serie_salto" [columns]="3" label="Mediciones de salto"><ng-template #tableHeader><tr><th>Fecha</th><th>Altura (cm)</th><th>Potencia (W)</th></tr></ng-template><ng-template #tableBody let-row><tr><td>{{ row.fecha_evaluacion | fechaLima }}</td><td>{{ row.altura_salto_cm }}</td><td>{{ row.potencia_pico_w }}</td></tr></ng-template></app-data-table>

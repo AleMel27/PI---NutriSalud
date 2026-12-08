@@ -15,9 +15,10 @@ import { Paginated } from '../../core/models/api.models';
 import { DataTableComponent } from '../../shared/data-table/data-table.component';
 import { EstadoAutorizacionPipe } from '../../shared/pipes/estado-autorizacion.pipe';
 import { FechaLimaPipe } from '../../shared/pipes/fecha-lima.pipe';
+import { IndividualChartsComponent } from '../../shared/charts/individual-charts.component';
 
 @Component({ selector: 'app-trabajador-detalle', standalone: true,
-  imports: [RouterLink, TabsModule, TagModule, DataTableComponent, EstadoAutorizacionPipe, FechaLimaPipe],
+  imports: [IndividualChartsComponent, RouterLink, TabsModule, TagModule, DataTableComponent, EstadoAutorizacionPipe, FechaLimaPipe],
   templateUrl: './trabajador-detalle.page.html', styleUrl: './trabajador-detalle.page.css',
   changeDetection: ChangeDetectionStrategy.OnPush })
 export class TrabajadorDetallePage {
