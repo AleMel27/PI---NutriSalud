@@ -1,0 +1,19 @@
+ :host { display: block; min-width: 0; margin: 1rem 0; }
+.ns-data-table { border: 1px solid #dce7e2; border-radius: 14px; overflow: hidden; background: #fff; color: #173c32; }
+.ns-table-toolbar, .ns-table-footer { padding: .85rem 1rem; background: #f8faf9; }
+.ns-table-toolbar { border-bottom: 1px solid #dce7e2; }
+.ns-table-caption { font-weight: 650; font-size: .95rem; }
+.ns-table-search { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; font-size: .85rem; }
+.ns-table-search input { max-width: 100%; min-height: 40px; }
+.ns-clear { border: 1px solid #c9d8d1; border-radius: 8px; padding: .5rem .75rem; background: white; color: #16654f; cursor: pointer; }
+.ns-table-footer { border-top: 1px solid #dce7e2; font-size: .85rem; }
+.ns-table-empty { padding: 2rem 1rem; text-align: center; color: #526b61; font-size: .95rem; }
+:host ::ng-deep .ns-data-table .p-datatable-thead > tr > th { font-size: .82rem; letter-spacing: .01em; text-transform: none; font-weight: 650; color: #35594d; padding: .95rem 1rem; background: #f0f6f3; white-space: nowrap; }
+:host ::ng-deep .ns-data-table .p-datatable-tbody > tr > td { font-size: .9rem; line-height: 1.55; padding: .9rem 1rem; color: #243f36; border-top: 0; white-space: nowrap; }
+:host ::ng-deep .ns-data-table .p-datatable-tbody > tr > td strong { font-size: inherit; }
+:host ::ng-deep .ns-data-table .p-datatable-tbody > tr:hover > td { background: #eaf5ef; }
+:host ::ng-deep .ns-data-table .secondary-button { min-height: 36px; margin: .15rem; font-size: .85rem; }
+:host ::ng-deep .ns-data-table .p-paginator { background: transparent; padding: 0; }
+@media (max-width: 640px) { .ns-table-toolbar, .ns-table-footer { padding: .65rem; } .ns-table-search { width: 100%; } .ns-table-search input { width: 100%; } }
+
+.ns-table-toolbar, .ns-table-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }

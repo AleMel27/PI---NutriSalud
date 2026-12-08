@@ -1,3 +1,4 @@
+@import "primeflex/primeflex.css";
 :root {
   font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', sans-serif;
   color: var(--label);
@@ -1742,3 +1743,60 @@ textarea {
     animation: none !important;
   }
 }
+
+/* NutriSalud: estados y campos multilínea */
+.input-shell:has(> textarea) {
+  display: block;
+  padding: 0;
+  height: auto;
+  min-height: 96px;
+  overflow: visible;
+}
+.input-shell > textarea {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 96px;
+  padding: 12px;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  resize: vertical;
+}
+.input-shell:has(> textarea:focus-visible) {
+  outline: 2px solid #168263;
+  outline-offset: 2px;
+}
+.primary-button:disabled, .secondary-button:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .p-confirmdialog, .p-toast-message { animation-duration: 1ms !important; transition-duration: 1ms !important; }
+}
+
+/* NutriSalud: calendario de vencimiento */
+.ns-expiry-calendar {
+  max-width: calc(100vw - 24px);
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+  border-radius: 14px;
+  box-shadow: 0 12px 36px rgb(20 55 43 / 16%);
+}
+.ns-expiry-calendar .p-datepicker-calendar th,
+.ns-expiry-calendar .p-datepicker-calendar td {
+  padding: .2rem;
+  border: 0;
+}
+
+/* NutriSalud: avatar del panel lateral */
+.profile-button > .ns-sidebar-avatar {
+  display: grid; place-items: center; flex: 0 0 36px;
+  width: 36px; height: 36px; border-radius: 50%;
+  padding: 0; margin: 0; line-height: 1; text-align: center;
+  color: #783c92; background: #f0def7; font-size: .75rem; font-weight: 700;
+}
+.ns-expiry-calendar button[data-ns-blocked="true"] { opacity: .45; cursor: not-allowed; }

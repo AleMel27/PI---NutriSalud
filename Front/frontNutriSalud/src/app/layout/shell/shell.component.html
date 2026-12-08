@@ -1,3 +1,5 @@
+<p-toast key="nutrisalud-feedback" position="top-right" mode="expanded" [stackVisibleLimit]="3" [baseZIndex]="10000" [breakpoints]="{ '600px': { width: 'calc(100vw - 24px)', right: '12px', left: '12px' } }" />
+<p-confirmdialog key="nutrisalud-confirm" appendTo="body" [baseZIndex]="11000" [style]="{ width: '440px', maxWidth: 'calc(100vw - 32px)' }" [draggable]="false" [defaultFocus]="'reject'" [dismissableMask]="false" [closable]="false" [closeOnEscape]="true" (onHide)="confirmation.finish()" />
 <div class="app-shell">
   <aside class="sidebar">
     <div class="brand">
@@ -12,7 +14,7 @@
 
     <nav aria-label="Navegación principal">
       <p class="nav-label">Espacio de trabajo</p>
-      @for (item of navItems; track item.path) {
+      @for (item of navItems(); track item.path) {
         <a
           [routerLink]="item.path"
           routerLinkActive="active"
@@ -21,9 +23,6 @@
         >
           <app-icon [name]="item.icon" [size]="19" />
           {{ item.label }}
-          @if (item.showBadge) {
-            <span class="nav-count">{{ state.pendingFollowUpsCount() }}</span>
-          }
         </a>
       }
     </nav>
@@ -35,13 +34,13 @@
         </span>
         <strong>¿Necesitas ayuda?</strong>
         <p>Consulta la guía del sistema.</p>
-        <button type="button" (click)="openHelp()">Abrir centro de ayuda</button>
+        <small>Centro de ayuda pendiente de integración.</small>
       </div>
       <a class="profile-button" routerLink="/perfil" routerLinkActive="active">
-        <app-avatar initials="VR" color="purple" [small]="true" />
+        <span class="ns-sidebar-avatar" aria-hidden="true">{{ auth.initials() }}</span>
         <span>
-          <strong>Dra. Valeria Ruiz</strong>
-          <small>Médica ocupacional</small>
+          <strong>{{ auth.fullName() }}</strong>
+          <small>{{ auth.roleLabel() }}</small>
         </span>
         <app-icon name="chevron" [size]="16" />
       </a>
@@ -55,75 +54,7 @@
   <div class="main-column">
     <div class="topbar">
       <span class="mobile-title">{{ mobileTitle() }}</span>
-      <label class="global-search">
-        <app-icon name="search" [size]="17" />
-        <span class="sr-only">Buscar en el sistema</span>
-        <input
-          type="search"
-          [value]="state.globalSearchQuery()"
-          (input)="onGlobalSearch($any($event.target).value)"
-          (keydown.enter)="submitGlobalSearch()"
-          placeholder="Buscar trabajador..."
-        />
-      </label>
-      <button
-        type="button"
-        class="icon-button notification-button"
-        aria-label="Notificaciones"
-        [attr.aria-expanded]="notificationsOpen()"
-        [attr.aria-controls]="notificationsOpen() ? 'notification-panel' : null"
-        (click)="openNotifications()"
-        (keydown.escape)="closeNotifications()"
-      >
-        <app-icon name="bell" [size]="20" />
-        @if (state.notifications().length > 0) {
-          <i></i>
-        }
-      </button>
-      @if (notificationsOpen()) {
-        <section
-          class="notification-panel"
-          id="notification-panel"
-          aria-label="Notificaciones"
-          (keydown.escape)="closeNotifications()"
-        >
-          <div class="notification-heading">
-            <strong>Notificaciones</strong>
-            <button type="button" aria-label="Cerrar notificaciones" (click)="closeNotifications()">
-              ×
-            </button>
-          </div>
-          @if (state.notifications().length > 0) {
-            <ul class="notification-list">
-              @for (worker of state.notifications(); track worker.id) {
-                <li>
-                  <a
-                    class="notification-item"
-                    routerLink="/trabajadores"
-                    (click)="closeNotifications()"
-                  >
-                    <span class="notification-icon">
-                      <app-icon name="activity" [size]="17" />
-                    </span>
-                    <span>
-                      <strong>
-                        {{
-                          worker.status === 'Prioritario'
-                            ? 'Revisión prioritaria'
-                            : 'Seguimiento requerido'
-                        }}
-                      </strong>
-                      <small>{{ worker.name }} · {{ worker.company }}</small>
-                    </span>
-                  </a>
-                </li>
-              }
-            </ul>
-          } @else {
-            <p class="notification-empty">No hay notificaciones.</p>
-          }
-        </section>
-      }
+      <span class="subtitle">{{ auth.roleLabel() }}</span>
     </div>
 
     <main>
@@ -132,13 +63,15 @@
   </div>
 
   <nav class="mobile-nav" aria-label="Navegación móvil">
-    @for (item of navItems; track item.path) {
+    @for (item of navItems(); track item.path) {
       <a [routerLink]="item.path" routerLinkActive="active">
         <app-icon [name]="item.icon" [size]="21" />
         <span>{{ item.label }}</span>
       </a>
     }
+    <button type="button" (click)="logout()" aria-label="Cerrar sesión">
+      <app-icon name="arrow" [size]="21" />
+      <span>Salir</span>
+    </button>
   </nav>
-
-  <app-toast />
 </div>

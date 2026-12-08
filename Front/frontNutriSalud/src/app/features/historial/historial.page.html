@@ -1,91 +1,20 @@
-<header class="page-header">
-  <div>
-    <p class="eyebrow">Registro clínico</p>
-    <h1>Historial de evaluaciones</h1>
-    <p class="subtitle">Consulta los resultados registrados y continúa el seguimiento.</p>
-  </div>
-  <button type="button" class="secondary-button" (click)="exportHistory()">
-    <app-icon name="download" [size]="18" /> Descargar CSV
-  </button>
-</header>
-
+<header class="page-header"><div><p class="eyebrow">Registro clínico</p><h1>Historial de evaluaciones</h1><p class="subtitle">Consulta las mediciones almacenadas en NutriSalud.</p></div><a class="primary-button" routerLink="/evaluaciones">Nueva evaluación</a></header>
 <section class="card history-card">
-  <div class="history-toolbar">
-    <label class="search-field">
-      <app-icon name="search" [size]="18" />
-      <span class="sr-only">Buscar en el historial</span>
-      <input
-        type="search"
-        [ngModel]="query()"
-        (ngModelChange)="query.set($event)"
-        placeholder="Buscar por trabajador, resultado u observación"
-      />
-    </label>
-    <label class="select-control">
-      <span class="sr-only">Filtrar por tipo de evaluación</span>
-      <select
-        [ngModel]="typeFilter()"
-        (ngModelChange)="typeFilter.set($event)"
-        aria-label="Filtrar por tipo de evaluación"
-      >
-        <option value="Todas">Todos los tipos</option>
-        <option value="imc">IMC</option>
-        <option value="jump">Salto vertical</option>
-      </select>
-      <app-icon name="chevron" [size]="15" />
-    </label>
-    <span class="history-count">{{ filteredRecords().length }} registros</span>
-  </div>
-
-  @if (filteredRecords().length > 0) {
-    <div class="table-wrap">
-      <table>
-        <thead>
-          <tr>
-            <th>Trabajador</th>
-            <th>Empresa</th>
-            <th>Evaluación</th>
-            <th>Resultado</th>
-            <th>Fecha</th>
-            <th>Notificación</th>
-            <th><span class="sr-only">Acciones</span></th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (record of filteredRecords(); track record.id) {
-            <tr>
-              <td>
-                <strong>{{ record.workerName }}</strong>
-              </td>
-              <td>{{ workerCompany(record) }}</td>
-              <td>{{ record.type === 'imc' ? 'IMC' : 'Salto vertical' }}</td>
-              <td>
-                <strong>{{ record.value }}{{ record.type === 'jump' ? ' cm' : '' }}</strong>
-                <span class="history-classification">{{ record.classification }}</span>
-              </td>
-              <td>{{ record.date }}</td>
-              <td>{{ record.notified ? 'Enviada' : 'No enviada' }}</td>
-              <td>
-                <a
-                  class="row-button"
-                  routerLink="/evaluaciones"
-                  [queryParams]="{ trabajador: record.workerId, tipo: record.type }"
-                  [attr.aria-label]="'Registrar otra evaluación para ' + record.workerName"
-                >
-                  <app-icon name="chevron" [size]="17" />
-                </a>
-              </td>
-            </tr>
-          }
-        </tbody>
-      </table>
-    </div>
-  } @else {
-    <div class="empty-state">
-      <p>No hay evaluaciones que coincidan con la búsqueda.</p>
-      <button type="button" class="text-button" (click)="query.set(''); typeFilter.set('Todas')">
-        Limpiar filtros
-      </button>
-    </div>
+  <form class="ns-table-filters flex flex-wrap gap-3 align-items-end" (ngSubmit)="load()">
+    <div class="ns-filter-field"><label for="history-worker">ID trabajador (opcional)</label><input pInputText id="history-worker" type="number" min="1" name="worker" [(ngModel)]="workerId" [disabled]="busy()" /></div>
+    <div class="ns-filter-field"><label for="history-type">Tipo</label><p-select inputId="history-type" name="type" [options]="typeOptions()" optionLabel="label" optionValue="value" [(ngModel)]="typeId" [disabled]="busy()" /></div>
+    <div class="ns-filter-field"><label for="history-from">Desde (Perú)</label><input pInputText id="history-from" type="datetime-local" name="desde" [(ngModel)]="desde" [disabled]="busy()" /></div>
+    <div class="ns-filter-field"><label for="history-to">Hasta exclusivo (Perú)</label><input pInputText id="history-to" type="datetime-local" name="hasta" [(ngModel)]="hasta" [disabled]="busy()" /></div>
+    <div class="ns-filter-actions flex flex-wrap gap-2"><p-button type="submit" label="Aplicar filtros" [disabled]="busy()" /><p-button type="button" label="Limpiar" severity="secondary" [outlined]="true" [disabled]="busy()" (onClick)="clearFilters()" /></div>
+  </form>
+  @if (error()) { <p role="alert">{{ error() }}</p> }
+  @if (busy()) { <p role="status">Cargando…</p> }
+  @if (data(); as result) {
+    <app-data-table label="Historial de evaluaciones" [rows]="result.items" [columns]="5" empty="No se encontraron registros." [server]="true" [page]="result.page" [total]="result.total" [size]="result.size" [loading]="busy()" [disabled]="busy()" (pageChange)="load($event)">
+<ng-template #tableHeader><tr><th>ID</th><th>Trabajador</th><th>Evaluación</th><th>Fecha</th><th>Acciones</th></tr></ng-template>
+<ng-template #tableBody let-row><tr><td>{{ row.id_evaluacion }}</td><td>{{ names()[row.id_trabajador] || row.id_trabajador }}</td><td>{{ typeName(row.id_tipo_evaluacion) }}</td><td>{{ row.fecha_evaluacion.replace('T', ' ') }}</td><td><button class="secondary-button" [disabled]="busy()" (click)="open(row)">Ver detalle</button></td></tr></ng-template>
+</app-data-table>
+    
   }
 </section>
+@if (detail(); as item) { <div class="modal-backdrop" (click)="detail.set(null)"><section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="history-title" (click)="$event.stopPropagation()"><div class="modal-header"><h2 id="history-title">Evaluación {{ item.id_evaluacion }}</h2><button class="secondary-button" (click)="detail.set(null)">Cerrar</button></div><p>Trabajador: {{ names()[item.evaluacion.id_trabajador] || item.evaluacion.id_trabajador }}</p><p>Fecha: {{ item.evaluacion.fecha_evaluacion }}</p><p>Peso: {{ item.peso_kg }} kg</p>@if ('imc' in item) { <p>Talla: {{ item.talla_m }} m</p><p>IMC: {{ item.imc }} · {{ item.clasificacion.nombre }}</p> } @else { <p>Alcance de pie: {{ item.alcance_pie_cm }} cm</p><p>Alcance de salto: {{ item.alcance_salto_cm }} cm</p><p>Altura: {{ item.altura_salto_cm }} cm</p><p>Potencia estimada: {{ item.potencia_pico_w }} W</p> } @if (item.evaluacion.observaciones) { <p>Observaciones: {{ item.evaluacion.observaciones }}</p> } <div class="modal-actions"><a class="secondary-button" routerLink="/evaluaciones" [queryParams]="{trabajador: item.evaluacion.id_trabajador, tipo: 'imc' in item ? 'imc' : 'jump'}">Nueva medición</a><a class="primary-button" routerLink="/evaluaciones" [queryParams]="{corregir: item.id_evaluacion}">Corregir</a></div></section></div> }

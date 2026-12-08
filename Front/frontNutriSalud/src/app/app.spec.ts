@@ -1,5 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { App } from './app';
 import { routes } from './app.routes';
 import { NutriSaludStateService } from './core/services/nutrisalud-state.service';
@@ -9,9 +11,10 @@ import { serializeCsv } from './shared/utils/csv';
 
 describe('NutriSalud Angular App', () => {
   beforeEach(async () => {
+    sessionStorage.removeItem('nutrisalud.access_token');
     await TestBed.configureTestingModule({
       imports: [App],
-      providers: [provideRouter(routes)],
+      providers: [provideRouter(routes), provideHttpClient(), provideHttpClientTesting()],
     }).compileComponents();
   });
 
@@ -31,7 +34,7 @@ describe('NutriSalud Angular App', () => {
     expect(childPaths).toContain('perfil');
   });
 
-  it('should show the current date on the summary page', () => {
+  it('should show the current date on the legacy summary page', () => {
     const fixture = TestBed.createComponent(ResumenPage);
     const expectedDate = new Intl.DateTimeFormat('es-ES', {
       weekday: 'long',
@@ -43,7 +46,7 @@ describe('NutriSalud Angular App', () => {
     expect(fixture.componentInstance.todayLabel).toBe(expectedDate);
   });
 
-  it('should derive notifications from workers needing follow-up', () => {
+  it('legacy demo: should derive notifications from workers needing follow-up', () => {
     const state = TestBed.inject(NutriSaludStateService);
     expect(state.notifications().map((worker) => worker.name)).toEqual([
       'Carlos Mendoza',
@@ -56,27 +59,15 @@ describe('NutriSalud Angular App', () => {
     expect(state.notifications()).toEqual([]);
   });
 
-  it('should open the notification list and show its empty state', () => {
-    const state = TestBed.inject(NutriSaludStateService);
+  it('should not show simulated notifications in the real shell', () => {
     const fixture = TestBed.createComponent(ShellComponent);
     fixture.detectChanges();
-
-    fixture.nativeElement.querySelector('.notification-button').click();
-    fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('.notification-list').textContent).toContain(
-      'Carlos Mendoza',
-    );
-
-    state.workers.update((workers) =>
-      workers.map((worker) => ({ ...worker, status: 'Saludable' })),
-    );
-    fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('.notification-empty').textContent).toContain(
-      'No hay notificaciones',
-    );
+    expect(fixture.nativeElement.querySelector('.notification-list')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.notification-button')).toBeNull();
+    expect(fixture.nativeElement.textContent).not.toContain('Dra. Valeria Ruiz');
   });
 
-  it('should save an evaluation and update worker metrics and notification', () => {
+  it('legacy demo: should save an evaluation and update worker metrics and notification', () => {
     const state = TestBed.inject(NutriSaludStateService);
     const beforeCount = state.monthlyEvaluationsCount();
 

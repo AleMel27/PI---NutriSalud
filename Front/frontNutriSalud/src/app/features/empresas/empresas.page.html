@@ -1,0 +1,41 @@
+<header class="page-header">
+  <div><p class="eyebrow">Directorio</p><h1>Empresas</h1><p class="subtitle">Consulta y gestiona registros de NutriSalud.</p></div>
+  @if (canEdit()) { <button type="button" class="primary-button" [disabled]="loading() || saving()" (click)="open()"><app-icon name="plus" [size]="18" /> Nueva empresa</button> }
+</header>
+<section class="card directory-card">
+  <form class="ns-table-filters flex flex-wrap gap-3 align-items-end" (ngSubmit)="load()">
+    <div class="ns-filter-field ns-filter-search"><label for="company-search">Buscar empresa</label><input pInputText id="company-search" name="search" [(ngModel)]="search" maxlength="150" placeholder="Razón social o RUC" [disabled]="loading() || saving()" /></div>
+    <div class="ns-filter-field"><label for="company-state">Estado</label><p-select inputId="company-state" name="activeFilter" [options]="stateOptions" optionLabel="label" optionValue="value" [(ngModel)]="activeFilter" [disabled]="loading() || saving()" /></div>
+    <div class="ns-filter-actions flex flex-wrap gap-2"><p-button type="submit" label="Aplicar filtros" [disabled]="loading() || saving()" /><p-button type="button" label="Limpiar" severity="secondary" [outlined]="true" [disabled]="loading() || saving()" (onClick)="clearFilters()" /></div>
+  </form>
+  @if (error()) { <p role="alert" class="subtitle">{{ error() }}</p> }
+  
+  @if (loading()) { <p role="status">Cargando registros…</p> }
+  @if (data(); as result) {
+    
+      <app-data-table label="Empresas" [rows]="result.items" [columns]="7" empty="No se encontraron registros." [server]="true" [page]="result.page" [total]="result.total" [size]="result.size" [loading]="loading()" [disabled]="saving()" (pageChange)="load($event)">
+<ng-template #tableHeader><tr><th>RUC</th><th>Razón social</th><th>Contacto</th><th>Correo</th><th>Teléfono</th><th>Estado</th><th>Acciones</th></tr></ng-template>
+<ng-template #tableBody let-row><tr><td>{{ row.ruc }}</td><td>{{ row.razon_social }}</td><td>{{ row.nombre_contacto || "—" }}</td><td>{{ row.correo_contacto || "—" }}</td><td>{{ row.telefono || "—" }}</td><td><p-tag [value]="row.activo ? 'Activo' : 'Inactivo'" [severity]="row.activo ? 'success' : 'secondary'" /></td><td>@if (canEdit()) { <button class="secondary-button" type="button" [disabled]="saving()" (click)="open(row)">Editar</button> }
+          @if (isAdmin()) { <button class="secondary-button" type="button" [disabled]="saving()" (click)="changeState(row)">{{ row.activo ? 'Desactivar' : 'Activar' }}</button> }</td></tr></ng-template>
+</app-data-table>
+    
+    
+  }
+</section>
+@if (modal()) {
+  <div class="modal-backdrop" (click)="close()">
+    <form class="modal-card" role="dialog" aria-modal="true" aria-labelledby="admin-title" (click)="$event.stopPropagation()" (ngSubmit)="editor.valid && save()" #editor="ngForm">
+      <div class="modal-header"><div><h2 id="admin-title">{{ selected() ? 'Editar' : 'Registrar' }} empresa</h2><p>Completa los datos solicitados.</p></div><button type="button" class="row-button" aria-label="Cerrar" [disabled]="saving()" (click)="close()">×</button></div>
+      @if (formError()) { <p role="alert" class="subtitle">{{ formError() }}</p> }
+      <div class="field-grid">
+        <label class="field-label">RUC<span class="input-shell"><input type="text" name="ruc" [(ngModel)]="form.ruc" [disabled]="saving()" maxlength="11" required pattern="[0-9]{11}" inputmode="numeric" /></span></label>
+        <label class="field-label">Razón social<span class="input-shell"><input type="text" name="razon_social" [(ngModel)]="form.razon_social" [disabled]="saving()" maxlength="150" required /></span></label>
+        <label class="field-label">Nombre de contacto<span class="input-shell"><input type="text" name="nombre_contacto" [(ngModel)]="form.nombre_contacto" [disabled]="saving()" maxlength="100" /></span></label>
+        <label class="field-label">Correo de contacto<span class="input-shell"><input type="email" name="correo_contacto" [(ngModel)]="form.correo_contacto" [disabled]="saving()" maxlength="120" email /></span></label>
+        <label class="field-label">Teléfono<span class="input-shell"><input type="text" name="telefono" [(ngModel)]="form.telefono" [disabled]="saving()" maxlength="20" /></span></label>
+        <label class="field-label">Dirección<span class="input-shell"><input type="text" name="direccion" [(ngModel)]="form.direccion" [disabled]="saving()" maxlength="200" /></span></label>
+      </div>
+      <div class="modal-actions"><button type="button" class="secondary-button" [disabled]="saving()" (click)="close()">Cancelar</button><button type="submit" class="primary-button" [disabled]="saving() || !editor.valid">{{ saving() ? 'Guardando…' : 'Guardar' }}</button></div>
+    </form>
+  </div>
+}

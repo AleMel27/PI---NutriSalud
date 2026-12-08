@@ -1,0 +1,23 @@
+<header class="page-header"><div><p class="eyebrow">CONTROL</p><h1>{{ esAuditoria ? 'Auditoría' : 'Notificaciones' }}</h1><p class="subtitle">{{ esAuditoria ? 'Registro administrativo sin detalles clínicos.' : 'Estado del transporte; ENVIADO significa aceptación SMTP, no entrega al buzón.' }}</p></div></header>
+<section class="card" style="padding:20px">
+<form class="ns-table-filters flex flex-wrap gap-3 align-items-end" (ngSubmit)="load()">
+  @if (esAuditoria) {
+    <div class="ns-filter-field"><label for="audit-action">Acción exacta</label><input pInputText id="audit-action" name="accion" maxlength="30" [(ngModel)]="accion" [disabled]="loading()" /></div>
+    <div class="ns-filter-field"><label for="audit-entity">Entidad exacta</label><input pInputText id="audit-entity" name="entidad" maxlength="50" [(ngModel)]="entidad" [disabled]="loading()" /></div>
+  } @else {
+    <div class="ns-filter-field"><label for="notify-state">Estado</label><p-select inputId="notify-state" name="estado" [options]="stateOptions" optionLabel="label" optionValue="value" [(ngModel)]="estado" [disabled]="loading()" /></div>
+    <div class="ns-filter-field"><label for="notify-type">Tipo</label><p-select inputId="notify-type" name="tipo" [options]="notificationTypes" optionLabel="label" optionValue="value" [(ngModel)]="tipo" [disabled]="loading()" /></div>
+  }
+  <div class="ns-filter-actions flex flex-wrap gap-2"><p-button type="submit" label="Aplicar filtros" [disabled]="loading()" /><p-button type="button" label="Limpiar" severity="secondary" [outlined]="true" [disabled]="loading()" (onClick)="clearFilters()" /></div>
+</form>
+@if (loading()) { <p role="status">Cargando...</p> } @if (error()) { <p role="alert">{{ error() }}</p> }
+@if (auditorias(); as d) { <app-data-table label="Auditoría" [rows]="d.items" [columns]="6" empty="No se encontraron registros." [server]="true" [page]="d.page" [total]="d.total" [size]="d.size" [loading]="loading()" [disabled]="loading()" (pageChange)="load($event)">
+<ng-template #tableHeader><tr><th>ID</th><th>Fecha (Lima)</th><th>Usuario ID</th><th>Acción</th><th>Entidad</th><th>ID entidad</th></tr></ng-template>
+<ng-template #tableBody let-a><tr><td>{{ a.id_auditoria }}</td><td>{{ a.fecha.replace('T',' ') }}</td><td>{{ a.id_usuario ?? 'Sistema' }}</td><td>{{ a.accion }}</td><td>{{ a.entidad ?? '—' }}</td><td>{{ a.id_entidad ?? '—' }}</td></tr></ng-template>
+</app-data-table> }
+@if (notificaciones(); as d) { <app-data-table label="Notificaciones" [rows]="d.items" [columns]="8" empty="No se encontraron registros." [server]="true" [page]="d.page" [total]="d.total" [size]="d.size" [loading]="loading()" [disabled]="loading()" (pageChange)="load($event)">
+<ng-template #tableHeader><tr><th>ID</th><th>Evaluación</th><th>Tipo</th><th>Estado</th><th>Intentos</th><th>Creación</th><th>Envío</th><th>Tipo de error</th></tr></ng-template>
+<ng-template #tableBody let-n><tr><td>{{ n.id_notificacion }}</td><td>{{ n.id_evaluacion }}</td><td>{{ n.tipo }}</td><td><p-tag [value]="stateLabel(n.estado)" [severity]="n.estado === 'ENVIADO' ? 'success' : n.estado === 'ERROR' ? 'danger' : n.estado === 'CANCELADO' ? 'secondary' : 'warn'" /></td><td>{{ n.intentos }}</td><td>{{ n.fecha_creacion.replace('T',' ') }}</td><td>{{ n.fecha_envio?.replace('T',' ') ?? '—' }}</td><td>{{ n.tipo_error ?? '—' }}</td></tr></ng-template>
+</app-data-table> }
+
+</section>

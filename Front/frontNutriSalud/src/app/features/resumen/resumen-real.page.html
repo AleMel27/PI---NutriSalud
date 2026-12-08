@@ -1,0 +1,40 @@
+<header class="page-header">
+  <div>
+    <p class="eyebrow">{{ todayLabel }}</p>
+    <h1>Hola, {{ auth.user()?.nombres }}</h1>
+    <p class="subtitle">Resumen general de NutriSalud · datos de la API</p>
+  </div>
+  <button type="button" class="primary-button" (click)="load()" [disabled]="loading()">Actualizar</button>
+</header>
+
+@if (loading()) { <p role="status">Cargando indicadores...</p> }
+@if (error()) { <p role="alert">{{ error() }}</p> }
+@if (data(); as d) {
+  <p class="subtitle">Evaluaciones del período {{ d.filtros_historicos.desde?.replace('T', ' ') }} al {{ d.filtros_historicos.hasta?.replace('T', ' ') }} (fin exclusivo; fechas de Perú).</p>
+  <div class="summary-grid">
+    <section class="card summary-card"><span class="icon-box blue"><app-icon name="clipboard" /></span><div><p>Evaluaciones del período</p><strong>{{ d.evaluaciones }}</strong><span class="trend neutral">{{ d.trabajadores_unicos }} trabajadores únicos</span></div></section>
+    <section class="card summary-card"><span class="icon-box green"><app-icon name="team" /></span><div><p>Trabajadores activos</p><strong>{{ d.actuales.trabajadores.activos }}</strong><span class="trend neutral">{{ d.actuales.trabajadores.inactivos }} inactivos</span></div></section>
+    <section class="card summary-card"><span class="icon-box orange"><app-icon name="home" /></span><div><p>Empresas activas</p><strong>{{ d.actuales.empresas.activos }}</strong><span class="trend neutral">{{ d.actuales.empresas.inactivos }} inactivas</span></div></section>
+    <section class="card summary-card"><span class="icon-box purple"><app-icon name="mail" /></span><div><p>Correos verificados</p><strong>{{ d.actuales.correos.verificados }}</strong><span class="trend neutral">{{ d.actuales.correos.no_verificados }} sin verificar</span></div></section>
+  </div>
+  <div class="dashboard-grid">
+    <section class="card chart-card">
+      <div class="card-heading"><div><h3>Evaluaciones por período</h3><p>Conteos históricos</p></div></div>
+      <app-data-table label="Evaluaciones por período" [rows]="d.por_periodo" [columns]="4" empty="Sin períodos disponibles." [size]="20" [searchFields]="['desde', 'hasta', 'evaluaciones', 'trabajadores_unicos']">
+<ng-template #tableHeader><tr><th>Desde</th><th>Hasta (exclusivo)</th><th>Evaluaciones</th><th>Trabajadores</th></tr></ng-template>
+<ng-template #tableBody let-item><tr><td>{{ item.desde.replace('T', ' ') }}</td><td>{{ item.hasta.replace('T', ' ') }}</td><td>{{ item.evaluaciones }}</td><td>{{ item.trabajadores_unicos }}</td></tr></ng-template>
+</app-data-table>
+    </section>
+    <section class="card distribution-card">
+      <div class="card-heading"><div><h3>Evaluaciones por tipo</h3><p>IMC y salto vertical</p></div></div>
+      @for (item of d.por_tipo; track item.tipo_evaluacion) {
+        <p>{{ item.tipo_evaluacion === 'IMC' ? 'IMC' : 'Salto vertical' }}: <strong>{{ item.evaluaciones }}</strong></p>
+      } @empty { <p>Sin evaluaciones registradas.</p> }
+      <div class="card-heading" style="margin-top: 24px"><div><h3>Notificaciones en plazo</h3><p>Aceptación SMTP dentro de 300 segundos</p></div></div>
+      @if (d.notificaciones?.porcentaje_cumplimiento != null) {
+        <p><strong>{{ d.notificaciones?.porcentaje_cumplimiento }} %</strong> · meta {{ d.notificaciones?.meta_porcentaje }} %</p>
+      } @else { <p>No calculable con los datos disponibles.</p> }
+      @if (d.evaluaciones_sin_evidencia > 0) { <p>{{ d.evaluaciones_sin_evidencia }} evaluaciones sin evidencia de elegibilidad.</p> }
+    </section>
+  </div>
+}

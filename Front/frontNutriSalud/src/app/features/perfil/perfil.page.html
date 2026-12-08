@@ -6,17 +6,18 @@
   </div>
 </header>
 
+@if (auth.user(); as profile) {
 <div class="profile-grid">
   <section class="card profile-card">
     <div class="profile-identity">
-      <app-avatar [initials]="profile.initials" color="purple" />
+      <app-avatar [initials]="auth.initials()" color="purple" />
       <div>
-        <h2>{{ profile.name }}</h2>
-        <p>{{ profile.role }}</p>
+        <h2>{{ auth.fullName() }}</h2>
+        <p>{{ auth.roleLabel() }}</p>
       </div>
     </div>
     <div class="profile-status">
-      <span class="status healthy">{{ profile.accountStatus }}</span>
+      <span class="status healthy">{{ profile.activo ? 'Activa' : 'Inactiva' }}</span>
       <span>Sesión activa</span>
     </div>
   </section>
@@ -32,20 +33,38 @@
     <dl class="profile-details">
       <div>
         <dt>Nombre</dt>
-        <dd>{{ profile.name }}</dd>
+        <dd>{{ auth.fullName() }}</dd>
       </div>
       <div>
         <dt>Rol</dt>
-        <dd>{{ profile.role }}</dd>
+        <dd>{{ auth.roleLabel() }}</dd>
       </div>
       <div>
-        <dt>Organización</dt>
-        <dd>{{ profile.organization }}</dd>
+        <dt>Nombre de usuario</dt>
+        <dd>{{ profile.nombre_usuario }}</dd>
+      </div>
+      <div>
+        <dt>Correo</dt>
+        <dd>{{ profile.correo }}</dd>
       </div>
       <div>
         <dt>Estado de la cuenta</dt>
-        <dd>{{ profile.accountStatus }}</dd>
+        <dd>{{ profile.activo ? 'Activa' : 'Inactiva' }}</dd>
       </div>
     </dl>
   </section>
 </div>
+<section class="card profile-card mt-3">
+  <div class="card-heading"><div><h3>Cambiar contraseña</h3><p>Protege el acceso a tu cuenta.</p></div></div>
+  <form class="flex flex-column gap-3" (ngSubmit)="savePassword()" novalidate>
+    <div class="grid">
+      <div class="col-12 md:col-4 flex flex-column gap-2"><label for="password-current">Contraseña actual</label><p-password inputId="password-current" name="actual" [(ngModel)]="actual" [feedback]="false" [toggleMask]="true" [fluid]="true" autocomplete="current-password" [disabled]="saving()" /></div>
+      <div class="col-12 md:col-4 flex flex-column gap-2"><label for="password-new">Nueva contraseña</label><p-password inputId="password-new" name="nueva" [(ngModel)]="nueva" [feedback]="false" [toggleMask]="true" [fluid]="true" autocomplete="new-password" [disabled]="saving()" /></div>
+      <div class="col-12 md:col-4 flex flex-column gap-2"><label for="password-confirm">Confirmar nueva contraseña</label><p-password inputId="password-confirm" name="confirmar" [(ngModel)]="confirmar" [feedback]="false" [toggleMask]="true" [fluid]="true" autocomplete="new-password" [disabled]="saving()" /></div>
+    </div>
+    <small class="subtitle">Mínimo 6 caracteres. Usa una contraseña larga y exclusiva.</small>
+    @if (error()) { <p role="alert">{{ error() }}</p> }
+    <div class="flex flex-wrap justify-content-end gap-2"><p-button type="button" label="Limpiar" severity="secondary" [outlined]="true" [disabled]="saving()" (onClick)="clear()" /><p-button type="submit" label="Cambiar contraseña" [loading]="saving()" [disabled]="saving()" /></div>
+  </form>
+</section>
+}

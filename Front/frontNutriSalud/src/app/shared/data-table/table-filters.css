@@ -1,0 +1,7 @@
+.ns-table-filters { display: flex; align-items: end; flex-wrap: wrap; gap: 1rem; padding: 1rem; margin: 0 0 1rem; border: 1px solid #dce7e2; background: #f4f8f6; border-radius: 12px; }
+.ns-filter-field { flex: 1 1 155px; max-width: 320px; min-width: 0; display: flex; flex-direction: column; gap: .4rem; }
+.ns-filter-search { flex-basis: 240px; max-width: 360px; }
+.ns-filter-field label { font-size: .82rem; font-weight: 600; color: #35594d; }
+.ns-filter-field input, .ns-filter-field p-select { width: 100%; min-width: 0; }
+.ns-filter-actions { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+@media (max-width: 640px) { .ns-filter-field, .ns-filter-search { flex: 1 1 100%; max-width: none; } .ns-filter-actions { width: 100%; } }

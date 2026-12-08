@@ -1,0 +1,38 @@
+<div class="modal-backdrop" (click)="close()">
+  <section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="clinica-title" (click)="$event.stopPropagation()">
+    <div class="modal-header"><div><h2 id="clinica-title">{{ mode() === 'otp' ? 'Verificar correo' : 'Autorización de salto vertical' }}</h2><p>{{ worker().nombres }} {{ worker().apellidos }}</p></div><button class="secondary-button" type="button" [disabled]="busy()" (click)="close()">Cerrar</button></div>
+    @if (error()) { <p role="alert">{{ error() }}</p> }
+    
+    @if (mode() === 'otp') {
+      <p>Correo registrado: <strong>{{ worker().correo }}</strong></p>
+      <button class="secondary-button" type="button" [disabled]="busy() || (requested() && now() < resendAt())" (click)="send(requested())">{{ requested() ? 'Reenviar código' : 'Solicitar código' }}</button>
+      <p class="subtitle">El código tiene seis dígitos. El servidor controla vencimiento e intentos.</p>
+      <form #otp="ngForm" (ngSubmit)="otp.valid && confirm()">
+        <label class="field-label">Código<span class="input-shell"><input name="codigo" [(ngModel)]="codigo" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required [disabled]="busy()" /></span></label>
+        <div class="modal-actions"><button class="primary-button" type="submit" [disabled]="busy() || !otp.valid">Confirmar código</button></div>
+      </form>
+    } @else {
+      @if (estado(); as status) {
+        <p>Estado actual: <strong>{{ status.estado | estadoAutorizacion }}</strong></p>
+        @if (status.estado === 'AUTORIZADO') { <p>Vencimiento: {{ status.ultima_decision?.fecha_vencimiento | fechaLima:'Sin vencimiento (registro anterior)' }} (Perú)</p> }
+      }
+      @if (auth.user()?.rol === 'MEDICO_OCUPACIONAL') {
+        <form #decisionForm="ngForm" (ngSubmit)="save()">
+          @if (estado()?.estado === 'AUTORIZADO') {
+            <p>La autorización sigue vigente. Solo se permite revocarla por una razón médica.</p>
+            <button type="button" class="secondary-button" disabled>Autorización vigente</button>
+          } @else {
+            <label class="field-label">Decisión<span class="input-shell"><select name="decision" [(ngModel)]="decision" [disabled]="busy() || !estado()"><option value="AUTORIZADO">Autorizar</option><option value="NO_AUTORIZADO">No autorizar</option></select></span></label>
+          }
+          <label class="field-label">Observación<span class="input-shell"><textarea name="observacion" [(ngModel)]="observacion" required maxlength="500" [disabled]="busy()"></textarea></span></label>
+          @if (estado()?.estado !== 'AUTORIZADO' && decision === 'AUTORIZADO') { <div class="field-label"><label for="vence-medico">Vencimiento obligatorio (hora de Perú)</label>
+            <p-datepicker [nsFutureCalendarNavigation]="minDate()" inputId="vence-medico" name="vencimiento" [ngModel]="vencimiento" (ngModelChange)="changeExpiry($event)" [minDate]="minDate()" (onShow)="refreshMinimum()" appendTo="body" panelStyleClass="ns-expiry-calendar" [baseZIndex]="5000" [readonlyInput]="true" [showTime]="true" hourFormat="24" dateFormat="dd/mm/yy" placeholder="Selecciona fecha y hora" [showIcon]="true" [fluid]="true" [invalid]="invalidDate()" [disabled]="busy()" />
+            @if (invalidDate()) { <small role="alert" style="color: var(--p-red-600, #b91c1c)">La fecha debe ser posterior a la actual.</small> }
+          </div> }
+          <div class="modal-actions"><button class="primary-button" type="submit" [disabled]="busy() || !estado() || !worker().activo">{{ estado()?.estado === 'AUTORIZADO' ? 'Revocar autorización' : 'Registrar decisión' }}</button></div>
+        </form>
+      }
+    }
+    @if (busy()) { <p role="status">Procesando…</p> }
+  </section>
+</div>

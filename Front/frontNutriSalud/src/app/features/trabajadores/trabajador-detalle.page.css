@@ -1,0 +1,8 @@
+.detail-card { padding: 1.5rem; min-width: 0; }
+.detail-card small { display: block; color: var(--p-text-muted-color, #63766f); margin-bottom: .35rem; }
+.detail-card strong { display: block; overflow-wrap: anywhere; margin-bottom: .35rem; }
+.detail-card h2 { margin: 0 0 .5rem; }
+.observation { white-space: normal; overflow-wrap: anywhere; min-width: 14rem; max-width: 34rem; }
+.metric-box { padding: 1rem; border: 1px solid var(--p-content-border-color, #dce8e2); border-radius: .75rem; }
+.metric-box strong { font-size: 1.5rem; }
+@media (max-width: 600px) { .detail-card { padding: .85rem; } }

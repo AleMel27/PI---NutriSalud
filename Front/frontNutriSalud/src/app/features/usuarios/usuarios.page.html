@@ -1,0 +1,43 @@
+<header class="page-header">
+  <div><p class="eyebrow">Administración</p><h1>Usuarios y roles</h1><p class="subtitle">Consulta y gestiona registros de NutriSalud.</p></div>
+  @if (canEdit()) { <button type="button" class="primary-button" [disabled]="loading() || saving() || !roles().length" (click)="open()"><app-icon name="plus" [size]="18" /> Nuevo usuario</button> }
+</header>
+<section class="card directory-card">
+  <form class="ns-table-filters flex flex-wrap gap-3 align-items-end" (ngSubmit)="load()">
+    <div class="ns-filter-field"><label for="users-role">Rol</label><p-select inputId="users-role" name="roleFilter" [options]="roleOptions()" optionLabel="label" optionValue="value" [(ngModel)]="roleFilter" [disabled]="loading() || saving()" /></div>
+    <div class="ns-filter-field"><label for="users-state">Estado</label><p-select inputId="users-state" name="activeFilter" [options]="stateOptions" optionLabel="label" optionValue="value" [(ngModel)]="activeFilter" [disabled]="loading() || saving()" /></div>
+    <div class="ns-filter-actions flex flex-wrap gap-2"><p-button type="submit" label="Aplicar filtros" [disabled]="loading() || saving()" /><p-button type="button" label="Limpiar" severity="secondary" [outlined]="true" [disabled]="loading() || saving()" (onClick)="clearFilters()" /></div>
+  </form>
+  @if (error()) { <p role="alert" class="subtitle">{{ error() }}</p> }
+  
+  @if (loading()) { <p role="status">Cargando registros…</p> }
+  @if (data(); as result) {
+    
+      <app-data-table label="Usuarios" [rows]="result.items" [columns]="6" empty="No se encontraron registros." [server]="true" [page]="result.page" [total]="result.total" [size]="result.size" [loading]="loading()" [disabled]="saving()" (pageChange)="load($event)">
+<ng-template #tableHeader><tr><th>Usuario</th><th>Nombre</th><th>Correo</th><th>Rol</th><th>Estado</th><th>Acciones</th></tr></ng-template>
+<ng-template #tableBody let-row><tr><td>{{ row.nombre_usuario }}</td><td>{{ row.nombres + " " + row.apellidos }}</td><td>{{ row.correo }}</td><td>{{ roleName(row.id_rol) }}</td><td><p-tag [value]="row.activo ? 'Activo' : 'Inactivo'" [severity]="row.activo ? 'success' : 'secondary'" /></td><td>@if (canEdit()) { <button class="secondary-button" type="button" [disabled]="saving()" (click)="open(row)">Editar</button> }
+          @if (isAdmin() && row.id_usuario !== auth.user()?.id_usuario) { <button class="secondary-button" type="button" [disabled]="saving()" (click)="changeState(row)">{{ row.activo ? 'Desactivar' : 'Activar' }}</button> }</td></tr></ng-template>
+</app-data-table>
+    
+    
+  }
+</section>
+@if (modal()) {
+  <div class="modal-backdrop" (click)="close()">
+    <form class="modal-card" role="dialog" aria-modal="true" aria-labelledby="admin-title" (click)="$event.stopPropagation()" (ngSubmit)="editor.valid && save()" #editor="ngForm">
+      <div class="modal-header"><div><h2 id="admin-title">{{ selected() ? 'Editar' : 'Registrar' }} usuario</h2><p>Completa los datos solicitados.</p></div><button type="button" class="row-button" aria-label="Cerrar" [disabled]="saving()" (click)="close()">×</button></div>
+      @if (formError()) { <p role="alert" class="subtitle">{{ formError() }}</p> }
+      <div class="field-grid">
+        <label class="field-label">Nombres<span class="input-shell"><input type="text" name="nombres" [(ngModel)]="form.nombres" [disabled]="saving()" maxlength="80" required /></span></label>
+        <label class="field-label">Apellidos<span class="input-shell"><input type="text" name="apellidos" [(ngModel)]="form.apellidos" [disabled]="saving()" maxlength="80" required /></span></label>
+        <label class="field-label">Nombre de usuario<span class="input-shell"><input type="text" name="nombre_usuario" [(ngModel)]="form.nombre_usuario" [disabled]="saving()" maxlength="40" required /></span></label>
+        <label class="field-label">Correo<span class="input-shell"><input type="email" name="correo" [(ngModel)]="form.correo" [disabled]="saving()" maxlength="120" required email /></span></label>
+        <label class="field-label">Rol<span class="input-shell"><select name="id_rol" [(ngModel)]="form.id_rol" [disabled]="saving() || selected()?.id_usuario === auth.user()?.id_usuario" required><option [ngValue]="0" disabled>Selecciona rol</option>@for (role of roles(); track role.id_rol) { <option [ngValue]="role.id_rol">{{ roleLabels[role.nombre] }}</option> }</select></span></label>
+        @if (!selected()) {
+        <label class="field-label">Contraseña inicial<span class="input-shell"><input type="password" name="password" [(ngModel)]="password" [disabled]="saving()" maxlength="72" required minlength="6" autocomplete="new-password" /></span></label>
+        }
+      </div>
+      <div class="modal-actions"><button type="button" class="secondary-button" [disabled]="saving()" (click)="close()">Cancelar</button><button type="submit" class="primary-button" [disabled]="saving() || !editor.valid">{{ saving() ? 'Guardando…' : 'Guardar' }}</button></div>
+    </form>
+  </div>
+}

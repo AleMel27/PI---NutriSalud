@@ -40,3 +40,8 @@ testem.log
 # Windows
 Thumbs.db
 Desktop.ini
+
+# Contexto interno de desarrollo (no versionar)
+/docs/
+/AGENTS.md
+/context-proyect.md

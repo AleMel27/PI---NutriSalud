@@ -1,0 +1,56 @@
+<header class="page-header"><div><p class="eyebrow">SALUD OCUPACIONAL</p><h1>Estadísticas clínicas</h1><p class="subtitle">Datos reales de las evaluaciones. No constituyen un diagnóstico.</p></div></header>
+<section class="card" style="padding:20px;margin-bottom:16px">
+  <form class="ns-table-filters flex flex-wrap gap-3 align-items-end" (ngSubmit)="load()">
+    <div class="ns-filter-field"><label for="stats-type">Análisis</label><p-select inputId="stats-type" name="tipo" [options]="tipos" optionLabel="label" optionValue="value" [(ngModel)]="tipo" [disabled]="loading() || searching()" /></div>
+    @if (tipo !== 'seguimiento') {
+      <div class="ns-filter-field"><label for="stats-company">Empresa</label><p-select inputId="stats-company" name="empresa" [options]="empresaOptions()" optionLabel="label" optionValue="value" [(ngModel)]="empresa" [disabled]="loading()" /></div>
+      <div class="ns-filter-field"><label for="stats-sample">Muestra</label><p-select inputId="stats-sample" name="modo" [options]="muestras" optionLabel="label" optionValue="value" [(ngModel)]="modo" [disabled]="loading()" /></div>
+      <div class="ns-filter-field"><label for="stats-period">Agrupar por</label><p-select inputId="stats-period" name="periodo" [options]="periodos" optionLabel="label" optionValue="value" [(ngModel)]="periodo" [disabled]="loading()" /></div>
+    } @else {
+      <div class="ns-filter-field ns-filter-search"><label for="stats-search">Buscar trabajador</label><input pInputText id="stats-search" name="busqueda" [(ngModel)]="busqueda" [disabled]="loading() || searching()" placeholder="Nombre o documento" /></div>
+      <p-button type="button" label="Buscar" severity="secondary" [outlined]="true" (onClick)="buscar()" [disabled]="loading() || searching()" />
+      <div class="ns-filter-field"><label for="stats-worker">Trabajador (primeros 20 resultados)</label><p-select inputId="stats-worker" name="trabajador" [options]="trabajadorOptions()" optionLabel="label" optionValue="value" [(ngModel)]="trabajador" [disabled]="loading() || searching()" /></div>
+    }
+    <div class="ns-filter-field"><label for="stats-from">Desde (Lima)</label><input pInputText id="stats-from" type="datetime-local" name="desde" [(ngModel)]="desde" [disabled]="loading()" /></div>
+    <div class="ns-filter-field"><label for="stats-to">Hasta exclusivo (Lima)</label><input pInputText id="stats-to" type="datetime-local" name="hasta" [(ngModel)]="hasta" [disabled]="loading()" /></div>
+    <p-button type="submit" label="Consultar" [disabled]="loading() || searching()" />
+  </form>
+  <p class="subtitle">Sin fechas se consultan los últimos 90 días. Usa Consultar para aplicar filtros.</p>
+  @if (searchError()) { <p role="alert">{{ searchError() }}</p> }
+</section>
+@if (loading()) { <p role="status">Consultando estadísticas...</p> }
+@if (error()) { <p role="alert">{{ error() }}</p> }
+@if (imc(); as d) {
+  <app-estadistica-tabla titulo="IMC" unidad="kg/m²" [resumen]="d.imc" [evolucion]="d.evolucion_imc" [empresas]="d.empresas_imc" />
+  <app-estadistica-tabla titulo="Peso" unidad="kg" [resumen]="d.peso_kg" [evolucion]="d.evolucion_peso" [empresas]="d.empresas_peso" />
+  <section class="card" style="padding:20px"><h3>Distribución por clasificación IMC</h3>
+    @for (c of d.clasificaciones; track c.id_clasificacion) {
+      <p>{{ c.nombre }} · {{ c.cantidad }} observaciones · {{ c.porcentaje == null ? '—' : c.porcentaje + ' %' }}</p>
+      <div style="height:10px;background:#e8efeb;border-radius:6px;overflow:hidden"><div style="height:100%;background:var(--accent)" [style.width.%]="c.porcentaje ?? 0"></div></div>
+    } @empty { <p>Sin clasificaciones disponibles.</p> }
+  </section>
+}
+@if (salto(); as d) {
+  <app-estadistica-tabla titulo="Altura del salto" unidad="cm" [resumen]="d.altura_salto_cm" [evolucion]="d.evolucion_altura" [empresas]="d.empresas_altura" />
+  <app-estadistica-tabla titulo="Potencia pico estimada" unidad="W" [resumen]="d.potencia_pico_w" [evolucion]="d.evolucion_potencia" [empresas]="d.empresas_potencia" />
+}
+@if (seguimiento(); as d) {
+  <section class="card" style="padding:20px"><h3>Seguimiento del trabajador #{{ d.id_trabajador }}</h3><p class="subtitle">{{ d.filtros.desde }} a {{ d.filtros.hasta }} (exclusivo)</p>
+    <p>Variación absoluta / porcentual entre primera y última medición:</p>
+    <app-data-table label="Variaciones" [rows]="[{nombre:'Peso en IMC (kg)', valor:d.peso_imc}, {nombre:'IMC (kg/m²)', valor:d.imc}, {nombre:'Peso en salto (kg)', valor:d.peso_salto}, {nombre:'Altura (cm)', valor:d.altura_salto}, {nombre:'Potencia estimada (W)', valor:d.potencia_pico}]" [columns]="3" empty="No se encontraron registros." [size]="20" [localPagination]="false">
+<ng-template #tableHeader><tr><th>Indicador</th><th>Absoluta</th><th>Porcentual (%)</th></tr></ng-template>
+<ng-template #tableBody let-row><tr><td>{{ row.nombre }}</td><td>{{ row.valor.absoluta ?? '—' }}</td><td>{{ row.valor.porcentual ?? '—' }}</td></tr></ng-template>
+</app-data-table>
+    <h3 style="margin-top:20px">IMC · {{ d.serie_imc.length }} mediciones</h3>
+    <app-data-table label="Mediciones IMC" [rows]="d.serie_imc" [columns]="3" empty="No se encontraron mediciones." [size]="20" [searchFields]="['fecha_evaluacion', 'peso_kg', 'imc']">
+<ng-template #tableHeader><tr><th>Fecha</th><th>Peso (kg)</th><th>IMC</th></tr></ng-template>
+<ng-template #tableBody let-m><tr><td>{{ m.fecha_evaluacion.replace('T',' ') }}</td><td>{{ m.peso_kg }}</td><td>{{ m.imc }}</td></tr></ng-template>
+</app-data-table>
+    <h3 style="margin-top:20px">Salto vertical · {{ d.serie_salto.length }} mediciones</h3>
+    <app-data-table label="Mediciones de salto" [rows]="d.serie_salto" [columns]="4" empty="No se encontraron mediciones." [size]="20" [searchFields]="['fecha_evaluacion', 'peso_kg', 'altura_salto_cm', 'potencia_pico_w']">
+<ng-template #tableHeader><tr><th>Fecha</th><th>Peso (kg)</th><th>Altura (cm)</th><th>Potencia (W)</th></tr></ng-template>
+<ng-template #tableBody let-m><tr><td>{{ m.fecha_evaluacion.replace('T',' ') }}</td><td>{{ m.peso_kg }}</td><td>{{ m.altura_salto_cm }}</td><td>{{ m.potencia_pico_w }}</td></tr></ng-template>
+</app-data-table>
+    
+  </section>
+}

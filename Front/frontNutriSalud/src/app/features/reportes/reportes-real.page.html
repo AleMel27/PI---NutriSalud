@@ -1,0 +1,11 @@
+<header class="page-header"><div><p class="eyebrow">NUTRISALUD</p><h1>Reportes</h1><p class="subtitle">Descarga indicadores reales de la API en formato JSON.</p></div></header>
+<section class="card" style="padding:20px"><form (ngSubmit)="descargar()" style="display:flex;gap:12px;flex-wrap:wrap;align-items:end">
+<label class="field-label">Reporte<span class="input-shell"><select name="tipo" [(ngModel)]="tipo" [disabled]="loading()"><option value="general">General</option>@if (medico()) { <option value="imc">IMC</option><option value="salto-vertical">Salto vertical</option> }</select></span></label>
+<label class="field-label">Empresa<span class="input-shell"><select name="empresa" [(ngModel)]="empresa" [disabled]="loading()"><option [ngValue]="0">Todas</option>@for (e of empresas(); track e.id_empresa) { <option [ngValue]="e.id_empresa">{{ e.razon_social }}</option> }</select></span></label>
+<label class="field-label">Desde (Lima)<span class="input-shell"><input type="datetime-local" name="desde" [(ngModel)]="desde" [disabled]="loading()"></span></label>
+<label class="field-label">Hasta exclusivo (Lima)<span class="input-shell"><input type="datetime-local" name="hasta" [(ngModel)]="hasta" [disabled]="loading()"></span></label>
+<label class="field-label">Agrupar por<span class="input-shell"><select name="periodo" [(ngModel)]="periodo" [disabled]="loading()"><option value="mes">Mes</option><option value="dia">Día</option></select></span></label>
+<button class="primary-button" type="submit" [disabled]="loading()">{{ loading() ? 'Generando...' : 'Descargar JSON' }}</button></form>
+<p class="subtitle">Sin fechas se consultan los últimos 90 días. Los reportes clínicos son confidenciales. PDF y Excel aún no disponibles.</p>
+@if (error()) { <p role="alert">{{ error() }}</p> } 
+</section>

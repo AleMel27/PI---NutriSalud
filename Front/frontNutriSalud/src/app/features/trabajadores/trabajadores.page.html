@@ -1,288 +1,77 @@
 <header class="page-header">
-  <div>
-    <p class="eyebrow">Directorio</p>
-    <h1>Trabajadores</h1>
-    <p class="subtitle">Consulta resultados e historial de evaluaciones.</p>
-  </div>
-  <button type="button" class="primary-button" (click)="openNewWorker()">
-    <app-icon name="plus" [size]="18" /> Nuevo trabajador
-  </button>
+  <div><p class="eyebrow">Directorio</p><h1>Trabajadores</h1><p class="subtitle">Consulta y gestiona registros de NutriSalud.</p></div>
+  @if (canEdit()) { <button type="button" class="primary-button" [disabled]="loading() || saving() || !companies().length" (click)="open()"><app-icon name="plus" [size]="18" /> Nuevo trabajador</button> }
 </header>
-
 <section class="card directory-card">
-  <div class="directory-toolbar">
-    <label class="search-field">
-      <app-icon name="search" [size]="18" />
-      <span class="sr-only">Buscar trabajador</span>
-      <input
-        type="search"
-        [ngModel]="state.globalSearchQuery()"
-        (ngModelChange)="state.globalSearchQuery.set($event)"
-        placeholder="Buscar por nombre o empresa"
-      />
-    </label>
-    <button type="button" class="secondary-button" (click)="toggleFilters()">
-      <app-icon name="filter" [size]="17" /> Filtros
-    </button>
-  </div>
-
-  @if (showFilters()) {
-    <div class="filter-drawer">
-      <label class="select-control">
-        <span class="sr-only">Filtrar por empresa</span>
-        <select
-          [ngModel]="companyFilter()"
-          (ngModelChange)="companyFilter.set($event)"
-          aria-label="Filtrar por empresa"
-        >
-          <option value="Todas">Todas las empresas</option>
-          @for (company of state.companies(); track company) {
-            <option [value]="company">{{ company }}</option>
-          }
-        </select>
-        <app-icon name="chevron" [size]="15" />
-      </label>
-
-      <label class="select-control">
-        <span class="sr-only">Filtrar por estado</span>
-        <select
-          [ngModel]="statusFilter()"
-          (ngModelChange)="statusFilter.set($event)"
-          aria-label="Filtrar por estado"
-        >
-          <option value="Todos">Todos los estados</option>
-          <option value="Saludable">Saludable</option>
-          <option value="Seguimiento">Seguimiento</option>
-          <option value="Prioritario">Prioritario</option>
-        </select>
-        <app-icon name="chevron" [size]="15" />
-      </label>
-
-      <button type="button" class="text-button" (click)="clearFilters()">Limpiar filtros</button>
-    </div>
-  }
-
-  @if (filteredWorkers().length > 0) {
-    <div class="people-grid">
-      @for (worker of filteredWorkers(); track worker.id) {
-        <article class="person-card">
-          <div class="person-top">
-            <app-avatar [initials]="worker.initials" [color]="worker.color" />
-            <span [class]="'status ' + state.statusClass(worker.status)">
-              {{ worker.status }}
-            </span>
-          </div>
-          <h3>{{ worker.name }}</h3>
-          <p>{{ worker.role }}</p>
-          <span class="company-name">{{ worker.company }}</span>
-          <div class="person-metrics">
-            <span>
-              <small>Último IMC</small>
-              <strong>{{ worker.imc }}</strong>
-            </span>
-            <span>
-              <small>Último salto</small>
-              <strong>{{ worker.jump }} cm</strong>
-            </span>
-          </div>
-          <button type="button" class="person-action" (click)="openHistory(worker)">
-            Ver historial <app-icon name="arrow" [size]="16" />
-          </button>
-        </article>
-      }
-    </div>
-  } @else {
-    <div class="empty-state">
-      <p>No se encontraron trabajadores con los filtros aplicados.</p>
-      <button type="button" class="secondary-button" (click)="clearFilters()">
-        Restablecer búsqueda
-      </button>
+  <form class="ns-table-filters flex flex-wrap gap-3 align-items-end" (ngSubmit)="load()">
+    <div class="ns-filter-field ns-filter-search"><label for="worker-search">Buscar trabajador</label><input pInputText id="worker-search" name="search" [(ngModel)]="search" maxlength="150" placeholder="Nombre o documento" [disabled]="loading() || saving()" /></div>
+    <div class="ns-filter-field"><label for="worker-company">Empresa</label><p-select inputId="worker-company" name="companyFilter" [options]="companyOptions()" optionLabel="label" optionValue="value" [(ngModel)]="companyFilter" [filter]="true" [disabled]="loading() || saving()" /></div>
+    <div class="ns-filter-field"><label for="worker-mail">Correo</label><p-select inputId="worker-mail" name="verifiedFilter" [options]="mailOptions" optionLabel="label" optionValue="value" [(ngModel)]="verifiedFilter" [disabled]="loading() || saving()" /></div>
+    <div class="ns-filter-field"><label for="worker-state">Estado</label><p-select inputId="worker-state" name="activeFilter" [options]="stateOptions" optionLabel="label" optionValue="value" [(ngModel)]="activeFilter" [disabled]="loading() || saving()" /></div>
+    <div class="ns-filter-actions"><p-button type="submit" label="Aplicar filtros" [disabled]="loading() || saving()" /><p-button type="button" label="Limpiar" severity="secondary" [outlined]="true" [disabled]="loading() || saving()" (onClick)="clearFilters()" /></div>
+  </form>
+  @if (error()) { <p role="alert" class="subtitle">{{ error() }}</p> }
+  
+  @if (canEdit() && !companies().length && !loading()) { <p class="subtitle">Registra una empresa antes de agregar trabajadores.</p> }
+  @if (loading()) { <p role="status">Cargando registros…</p> }
+  @if (data(); as result) {
+    @if (result.items.length) {
+      <div class="people-grid">
+        @for (row of result.items; track row.id_trabajador) {
+          <article class="person-card">
+            <div class="person-top"><app-avatar [initials]="initials(row)" color="green" /><span [class]="'status ' + (row.activo ? 'healthy' : 'follow')">{{ row.activo ? 'Activo' : 'Inactivo' }}</span><a class="secondary-button" [routerLink]="['/trabajadores', row.id_trabajador]" aria-label="Ver detalle del trabajador" title="Ver detalle del trabajador"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></a></div>
+            <h3>{{ row.nombres }} {{ row.apellidos }}</h3><p>{{ row.cargo || 'Sin cargo' }} · {{ row.area || 'Sin área' }}</p>
+            <span class="company-name">{{ companyName(row.id_empresa) }}</span>
+            <div class="person-metrics"><span><small>Documento</small><strong>{{ row.tipo_documento }} {{ row.numero_documento }}</strong></span><span><small>Correo</small><strong>{{ row.correo_verificado ? 'Verificado' : 'Sin verificar' }}</strong></span></div>
+            <p>{{ row.correo }}</p>
+            @if (canEdit() && row.activo && !row.correo_verificado) { <button class="secondary-button" [disabled]="saving()" (click)="clinical.set({row, mode: 'otp'})">Verificar correo</button> }
+            @if (autorizaciones()[row.id_trabajador]; as permiso) {
+              <div class="person-metrics"><span><small>Autorización de salto</small><strong>{{ permiso.estado | estadoAutorizacion }}</strong></span></div>
+              @if (isMedico()) {
+                @if (permiso.estado === 'AUTORIZADO') {
+                  <p>Vencimiento: {{ permiso.ultima_decision?.fecha_vencimiento | fechaLima:'Sin vencimiento (registro anterior)' }} (Perú)</p>
+                  <div class="flex flex-wrap align-items-center gap-2 mt-2">
+                    <button type="button" class="secondary-button" disabled>Autorización vigente</button>
+                    <button type="button" class="secondary-button" [disabled]="saving() || !row.activo" (click)="clinical.set({row, mode: 'autorizacion'})">Revocar</button>
+                  </div>
+                } @else {
+                  <button type="button" class="secondary-button" [disabled]="saving() || !row.activo" (click)="clinical.set({row, mode: 'autorizacion'})">{{ permiso.estado === 'VENCIDO' ? 'Renovar autorización' : permiso.estado === 'NO_AUTORIZADO' ? 'Reevaluar autorización' : 'Autorizar salto' }}</button>
+                }
+              }
+            } @else { <p class="subtitle">Estado de autorización no disponible. Buscar / actualizar para consultar.</p> }
+            @if (canEdit()) { <button class="secondary-button" type="button" [disabled]="saving()" (click)="open(row)">Editar</button> }
+          @if (isAdmin()) { <button class="secondary-button" type="button" [disabled]="saving()" (click)="changeState(row)">{{ row.activo ? 'Desactivar' : 'Activar' }}</button> }
+          </article>
+        }
+      </div>
+    } @else { <div class="empty-state"><p>No se encontraron registros.</p></div> }
+    <div class="modal-actions"><span class="subtitle">{{ result.total }} registros · Página {{ result.page }} de {{ result.total_pages || 1 }}</span>
+      <button class="secondary-button" type="button" [disabled]="result.page <= 1 || saving()" (click)="load(result.page - 1)">Anterior</button>
+      <button class="secondary-button" type="button" [disabled]="result.page >= result.total_pages || saving()" (click)="load(result.page + 1)">Siguiente</button>
     </div>
   }
 </section>
-
-@if (selectedWorkerForHistory(); as worker) {
-  <div class="modal-backdrop" (click)="closeHistory()">
-    <div
-      class="modal-card"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="history-modal-title"
-      (click)="$event.stopPropagation()"
-    >
-      <div class="modal-header">
-        <div class="worker-cell">
-          <app-avatar [initials]="worker.initials" [color]="worker.color" />
-          <div>
-            <h2 id="history-modal-title">{{ worker.name }}</h2>
-            <p>{{ worker.company }} · {{ worker.role }} · {{ worker.email }}</p>
-          </div>
-        </div>
-        <button type="button" class="row-button" (click)="closeHistory()" aria-label="Cerrar">
-          ×
-        </button>
-      </div>
-
-      <div class="person-metrics">
-        <span>
-          <small>Último IMC</small>
-          <strong>{{ worker.imc }}</strong>
-        </span>
-        <span>
-          <small>Último salto vertical</small>
-          <strong>{{ worker.jump }} cm</strong>
-        </span>
-      </div>
-
-      <div class="history-list">
-        @for (record of selectedHistory(); track record.id) {
-          <div class="history-item">
-            <div>
-              <strong>
-                {{ record.type === 'imc' ? 'Evaluación IMC' : 'Salto vertical' }} ·
-                {{ record.classification }}
-              </strong>
-              <small>{{ record.date }} · {{ record.notes }}</small>
-            </div>
-            <strong>{{ record.type === 'imc' ? record.value : record.value + ' cm' }}</strong>
-          </div>
-        } @empty {
-          <p class="subtitle">Sin registros adicionales en el historial.</p>
-        }
-      </div>
-
-      <div class="modal-actions">
-        <button type="button" class="secondary-button" (click)="closeHistory()">Cerrar</button>
-        <a
-          class="primary-button"
-          routerLink="/evaluaciones"
-          [queryParams]="{ trabajador: worker.id }"
-          (click)="closeHistory()"
-        >
-          <app-icon name="plus" [size]="16" /> Registrar evaluación
-        </a>
-      </div>
-    </div>
-  </div>
-}
-
-@if (showNewWorkerModal()) {
-  <div class="modal-backdrop" (click)="closeNewWorker()">
-    <form
-      class="modal-card"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="new-worker-title"
-      (click)="$event.stopPropagation()"
-      (ngSubmit)="createWorker()"
-    >
-      <div class="modal-header">
-        <div>
-          <h2 id="new-worker-title">Nuevo trabajador</h2>
-          <p>Registra un colaborador para evaluaciones ocupacionales.</p>
-        </div>
-        <button type="button" class="row-button" (click)="closeNewWorker()" aria-label="Cerrar">
-          ×
-        </button>
-      </div>
-
+@if (modal()) {
+  <div class="modal-backdrop" (click)="close()">
+    <form class="modal-card" role="dialog" aria-modal="true" aria-labelledby="admin-title" (click)="$event.stopPropagation()" (ngSubmit)="editor.valid && save()" #editor="ngForm">
+      <div class="modal-header"><div><h2 id="admin-title">{{ selected() ? 'Editar' : 'Registrar' }} trabajador</h2><p>Completa los datos solicitados.</p></div><button type="button" class="row-button" aria-label="Cerrar" [disabled]="saving()" (click)="close()">×</button></div>
+      @if (formError()) { <p role="alert" class="subtitle">{{ formError() }}</p> }
       <div class="field-grid">
-        <label class="field-label">
-          Nombre completo
-          <span class="input-shell">
-            <input
-              type="text"
-              name="newName"
-              [ngModel]="newName()"
-              (ngModelChange)="newName.set($event)"
-              placeholder="Ej. Sofía Vargas"
-              required
-            />
-          </span>
-        </label>
-        <label class="field-label">
-          Empresa
-          <span class="input-shell">
-            <select
-              name="newCompany"
-              [ngModel]="newCompany()"
-              (ngModelChange)="newCompany.set($event)"
-            >
-              @for (company of state.companies(); track company) {
-                <option [value]="company">{{ company }}</option>
-              }
-            </select>
-          </span>
-        </label>
+        <label class="field-label">Empresa<span class="input-shell"><select name="id_empresa" [(ngModel)]="form.id_empresa" [disabled]="saving() || !!selected()" required><option [ngValue]="0" disabled>Selecciona empresa</option>@for (company of companies(); track company.id_empresa) { @if (company.activo || company.id_empresa === form.id_empresa) { <option [ngValue]="company.id_empresa">{{ company.razon_social }}</option> } }</select></span></label>
+        <label class="field-label">Tipo de documento<span class="input-shell"><select name="tipo_documento" [(ngModel)]="form.tipo_documento" [disabled]="saving()"><option value="DNI">DNI</option><option value="CE">CE</option><option value="PASAPORTE">Pasaporte</option></select></span></label>
+        <label class="field-label">Número de documento<span class="input-shell"><input type="text" name="numero_documento" [(ngModel)]="form.numero_documento" [disabled]="saving()" maxlength="15" required /></span></label>
+        <label class="field-label">Nombres<span class="input-shell"><input type="text" name="nombres" [(ngModel)]="form.nombres" [disabled]="saving()" maxlength="80" required /></span></label>
+        <label class="field-label">Apellidos<span class="input-shell"><input type="text" name="apellidos" [(ngModel)]="form.apellidos" [disabled]="saving()" maxlength="80" required /></span></label>
+        <label class="field-label">Fecha de nacimiento<span class="input-shell"><input type="date" name="fecha_nacimiento" [(ngModel)]="form.fecha_nacimiento" [disabled]="saving()" required [max]="today" /></span></label>
+        <label class="field-label">Sexo<span class="input-shell"><select name="sexo" [(ngModel)]="form.sexo" [disabled]="saving()"><option value="M">Masculino</option><option value="F">Femenino</option></select></span></label>
+        <label class="field-label">Correo<span class="input-shell"><input type="email" name="correo" [(ngModel)]="form.correo" [disabled]="saving()" maxlength="120" required email /></span></label>
+        <label class="field-label">Teléfono<span class="input-shell"><input type="text" name="telefono" [(ngModel)]="form.telefono" [disabled]="saving()" maxlength="20" /></span></label>
+        <label class="field-label">Cargo<span class="input-shell"><input type="text" name="cargo" [(ngModel)]="form.cargo" [disabled]="saving()" maxlength="80" /></span></label>
+        <label class="field-label">Área<span class="input-shell"><input type="text" name="area" [(ngModel)]="form.area" [disabled]="saving()" maxlength="80" /></span></label>
       </div>
-
-      <div class="field-grid">
-        <label class="field-label">
-          Área / Puesto
-          <span class="input-shell">
-            <input
-              type="text"
-              name="newRole"
-              [ngModel]="newRole()"
-              (ngModelChange)="newRole.set($event)"
-              placeholder="Ej. Calidad"
-              required
-            />
-          </span>
-        </label>
-        <label class="field-label">
-          Correo corporativo
-          <span class="input-shell">
-            <input
-              type="email"
-              name="newEmail"
-              [ngModel]="newEmail()"
-              (ngModelChange)="newEmail.set($event)"
-              placeholder="nombre@empresa.pe"
-              required
-            />
-          </span>
-        </label>
-      </div>
-
-      <div class="field-grid">
-        <label class="field-label">
-          IMC inicial
-          <span class="input-with-unit">
-            <input
-              type="number"
-              name="newImc"
-              step="0.1"
-              min="12"
-              max="55"
-              [ngModel]="newImc()"
-              (ngModelChange)="newImc.set($event)"
-            />
-            <b>kg/m²</b>
-          </span>
-        </label>
-        <label class="field-label">
-          Salto inicial
-          <span class="input-with-unit">
-            <input
-              type="number"
-              name="newJump"
-              min="10"
-              max="90"
-              [ngModel]="newJump()"
-              (ngModelChange)="newJump.set($event)"
-            />
-            <b>cm</b>
-          </span>
-        </label>
-      </div>
-
-      <div class="modal-actions">
-        <button type="button" class="secondary-button" (click)="closeNewWorker()">Cancelar</button>
-        <button type="submit" class="primary-button">
-          <app-icon name="check" [size]="16" /> Guardar trabajador
-        </button>
-      </div>
+      <div class="modal-actions"><button type="button" class="secondary-button" [disabled]="saving()" (click)="close()">Cancelar</button><button type="submit" class="primary-button" [disabled]="saving() || !editor.valid">{{ saving() ? 'Guardando…' : 'Guardar' }}</button></div>
     </form>
   </div>
 }
+
+@if (clinical(); as action) { <app-acciones-clinicas [worker]="action.row" [mode]="action.mode" (closed)="closeClinical($event)" /> }

@@ -1,0 +1,50 @@
+<header class="page-header"><div><a routerLink="/trabajadores" class="secondary-button">← Volver a trabajadores</a><p class="eyebrow mt-3">Directorio</p><h1>Detalle del trabajador</h1><p class="subtitle">Información y registros según tu perfil de acceso.</p></div></header>
+@if (error()) { <p role="alert">{{ error() }}</p> }
+@if (busy()) { <p role="status">Cargando trabajador…</p> }
+@if (worker(); as w) {
+  <section class="card detail-card">
+    <div class="flex flex-wrap align-items-center justify-content-between gap-3"><div><h2>{{ w.nombres }} {{ w.apellidos }}</h2><p class="subtitle">{{ company() }}</p></div><p-tag [value]="w.activo ? 'Activo' : 'Inactivo'" [severity]="w.activo ? 'success' : 'secondary'" /></div>
+    <div class="grid mt-3">
+      <div class="col-12 sm:col-6 lg:col-4"><small>Documento</small><strong>{{ w.tipo_documento }} {{ w.numero_documento }}</strong></div>
+      <div class="col-12 sm:col-6 lg:col-4"><small>Cargo</small><strong>{{ w.cargo || 'Sin cargo' }}</strong></div>
+      <div class="col-12 sm:col-6 lg:col-4"><small>Área</small><strong>{{ w.area || 'Sin área' }}</strong></div>
+      <div class="col-12 sm:col-6 lg:col-4"><small>Correo</small><strong>{{ w.correo }}</strong><p-tag [value]="w.correo_verificado ? 'Verificado' : 'Sin verificar'" [severity]="w.correo_verificado ? 'success' : 'warn'" /></div>
+      <div class="col-12 sm:col-6 lg:col-4"><small>Autorización de salto</small><strong>{{ status() ? (status()?.estado | estadoAutorizacion) : 'No disponible' }}</strong></div>
+      @if (medico() && status()?.estado === 'AUTORIZADO') { <div class="col-12 sm:col-6 lg:col-4"><small>Vencimiento (Perú)</small><strong>{{ status()?.ultima_decision?.fecha_vencimiento | fechaLima }}</strong></div> }
+    </div>
+  </section>
+  @if (clinico()) {
+    <section class="card detail-card mt-3">
+      <p-tabs [value]="tab()" (valueChange)="selectTab($event)">
+        <p-tablist>@if (medico()) { <p-tab value="autorizaciones">Autorizaciones</p-tab> }<p-tab value="evaluaciones">Evaluaciones</p-tab>@if (medico()) { <p-tab value="seguimiento">Seguimiento</p-tab> }</p-tablist>
+        <p-tabpanels>
+          @if (medico()) { <p-tabpanel value="autorizaciones">
+            <h2>Historial de decisiones médicas</h2><p class="subtitle">Decisiones registradas, observaciones y vencimientos históricos.</p>
+            @if (tabError() && tab() === 'autorizaciones') { <p role="alert">{{ tabError() }}</p> }
+            <app-data-table [rows]="decisions()" [columns]="4" [loading]="tabBusy()" [localPagination]="false" label="Historial de autorizaciones">
+              <ng-template #tableHeader><tr><th>Fecha (Perú)</th><th>Decisión</th><th>Observación médica</th><th>Vencimiento (Perú)</th></tr></ng-template>
+              <ng-template #tableBody let-row><tr><td>{{ row.fecha_decision | fechaLima }}</td><td><p-tag [value]="row.estado | estadoAutorizacion" [severity]="row.estado === 'AUTORIZADO' ? 'success' : 'danger'" /></td><td class="observation">{{ row.observacion }}</td><td>{{ row.fecha_vencimiento | fechaLima }}</td></tr></ng-template>
+            </app-data-table>
+            <div class="flex flex-wrap justify-content-end align-items-center gap-2 mt-3"><span class="subtitle">Página {{ decisionPage() }}</span><button type="button" class="secondary-button" [disabled]="tabBusy() || decisionPage() <= 1" (click)="loadTab(decisionPage()-1)">Anterior</button><button type="button" class="secondary-button" [disabled]="tabBusy() || !hasNext()" (click)="loadTab(decisionPage()+1)">Siguiente</button></div>
+          </p-tabpanel> }
+          <p-tabpanel value="evaluaciones"><h2>Historial de evaluaciones</h2><p class="subtitle">Registros disponibles según tus permisos.</p>
+            @if (tabError() && tab() === 'evaluaciones') { <p role="alert">{{ tabError() }}</p> }
+            <app-data-table [rows]="evaluations()?.items ?? []" [columns]="3" [loading]="tabBusy()" [server]="true" [page]="evaluations()?.page ?? 1" [size]="10" [total]="evaluations()?.total ?? 0" (pageChange)="loadTab($event)" label="Evaluaciones del trabajador">
+              <ng-template #tableHeader><tr><th>ID</th><th>Tipo de evaluación</th><th>Fecha (Perú)</th></tr></ng-template>
+              <ng-template #tableBody let-row><tr><td>{{ row.id_evaluacion }}</td><td>{{ typeName(row.id_tipo_evaluacion) }}</td><td>{{ row.fecha_evaluacion | fechaLima }}</td></tr></ng-template>
+            </app-data-table>
+          </p-tabpanel>
+          @if (medico()) { <p-tabpanel value="seguimiento"><h2>Seguimiento individual</h2><p class="subtitle">Últimas mediciones del periodo predeterminado del servidor.</p>
+            @if (tabError() && tab() === 'seguimiento') { <p role="alert">{{ tabError() }}</p> }
+            @if (tabBusy()) { <p role="status">Cargando seguimiento…</p> }
+            @if (follow(); as data) {
+              <div class="grid mt-2"><div class="col-12 md:col-6"><div class="metric-box"><small>Último IMC</small><strong>{{ data.ultima_imc?.imc ?? 'Sin mediciones' }}</strong></div></div><div class="col-12 md:col-6"><div class="metric-box"><small>Última potencia estimada (W)</small><strong>{{ data.ultima_salto?.potencia_pico_w ?? 'Sin mediciones' }}</strong></div></div></div>
+              <h3>Mediciones IMC</h3><app-data-table [rows]="data.serie_imc" [columns]="3" label="Mediciones IMC"><ng-template #tableHeader><tr><th>Fecha</th><th>Peso (kg)</th><th>IMC</th></tr></ng-template><ng-template #tableBody let-row><tr><td>{{ row.fecha_evaluacion | fechaLima }}</td><td>{{ row.peso_kg }}</td><td>{{ row.imc }}</td></tr></ng-template></app-data-table>
+              <h3 class="mt-3">Mediciones de salto</h3><app-data-table [rows]="data.serie_salto" [columns]="3" label="Mediciones de salto"><ng-template #tableHeader><tr><th>Fecha</th><th>Altura (cm)</th><th>Potencia (W)</th></tr></ng-template><ng-template #tableBody let-row><tr><td>{{ row.fecha_evaluacion | fechaLima }}</td><td>{{ row.altura_salto_cm }}</td><td>{{ row.potencia_pico_w }}</td></tr></ng-template></app-data-table>
+            }
+          </p-tabpanel> }
+        </p-tabpanels>
+      </p-tabs>
+    </section>
+  }
+}

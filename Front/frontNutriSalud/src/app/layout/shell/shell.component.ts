@@ -1,17 +1,28 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs';
-import { NavItem } from '../../core/models/nutrisalud.models';
-import { NutriSaludStateService } from '../../core/services/nutrisalud-state.service';
+import { ToastModule } from 'primeng/toast';
+import { ConfirmDialogModule } from 'primeng/confirmdialog';
+import { ConfirmationService } from 'primeng/api';
+import { UiConfirmationService } from '../../core/services/ui-confirmation.service';
+import { MessageService } from 'primeng/api';
+import { UiFeedbackService } from '../../core/services/ui-feedback.service';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { AuthService } from '../../core/services/auth.service';
+import { navigationFor } from '../../core/models/navigation';
 import { AvatarComponent } from '../../shared/components/avatar/avatar.component';
 import { IconComponent } from '../../shared/components/icon/icon.component';
-import { ToastComponent } from '../../shared/components/toast/toast.component';
 
 const TITLE_MAP: Record<string, string> = {
   '/resumen': 'Resumen',
   '/evaluaciones': 'Evaluaciones',
+  '/usuarios': 'Usuarios y roles',
+  '/empresas': 'Empresas',
   '/trabajadores': 'Trabajadores',
   '/reportes': 'Reportes',
+  '/estadisticas': 'Estadísticas',
+  '/notificaciones': 'Notificaciones',
+  '/auditoria': 'Auditoría',
   '/historial': 'Historial',
   '/perfil': 'Mi perfil',
 };
@@ -21,12 +32,14 @@ const TITLE_MAP: Record<string, string> = {
   standalone: true,
   imports: [
     RouterOutlet,
+    ToastModule,
+    ConfirmDialogModule,
     RouterLink,
     RouterLinkActive,
     IconComponent,
     AvatarComponent,
-    ToastComponent,
   ],
+  providers: [MessageService, UiFeedbackService, ConfirmationService, UiConfirmationService],
   templateUrl: './shell.component.html',
   styles: `
     .logout-button {
@@ -65,52 +78,24 @@ const TITLE_MAP: Record<string, string> = {
 })
 export class ShellComponent {
   private readonly router = inject(Router);
-  readonly state = inject(NutriSaludStateService);
-
-  readonly mobileTitle = signal<string>('Resumen');
-  readonly notificationsOpen = signal(false);
-
-  readonly navItems: NavItem[] = [
-    { path: '/resumen', label: 'Resumen', icon: 'home' },
-    { path: '/evaluaciones', label: 'Evaluaciones', icon: 'clipboard', showBadge: true },
-    { path: '/trabajadores', label: 'Trabajadores', icon: 'team' },
-    { path: '/reportes', label: 'Reportes', icon: 'chart' },
-    { path: '/perfil', label: 'Mi perfil', icon: 'user' },
-  ];
+  readonly auth = inject(AuthService);
+  private readonly feedback = inject(UiFeedbackService);
+  readonly confirmation = inject(UiConfirmationService);
+  readonly mobileTitle = signal('NutriSalud');
+  readonly navItems = computed(() => navigationFor(this.auth.user()?.rol));
 
   constructor() {
     this.syncTitleFromUrl(this.router.url);
-    this.router.events
-      .pipe(filter((event): event is NavigationEnd => event instanceof NavigationEnd))
-      .subscribe((event) => {
-        this.syncTitleFromUrl(event.urlAfterRedirects);
-      });
-  }
-
-  onGlobalSearch(value: string): void {
-    this.state.globalSearchQuery.set(value);
-  }
-
-  submitGlobalSearch(): void {
-    if (!this.router.url.startsWith('/trabajadores')) {
-      void this.router.navigate(['/trabajadores']);
-    }
-  }
-
-  openHelp(): void {
-    this.state.notify('Centro de ayuda abierto en modo demostración.');
-  }
-
-  openNotifications(): void {
-    this.notificationsOpen.update((open) => !open);
-  }
-
-  closeNotifications(): void {
-    this.notificationsOpen.set(false);
+    this.router.events.pipe(
+      filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+      takeUntilDestroyed(),
+    ).subscribe((event) => this.syncTitleFromUrl(event.urlAfterRedirects));
   }
 
   logout(): void {
-    void this.router.navigate(['/login']);
+    this.feedback.clear();
+    this.auth.clearSession();
+    void this.router.navigateByUrl('/login');
   }
 
   private syncTitleFromUrl(url: string): void {

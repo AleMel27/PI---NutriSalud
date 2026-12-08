@@ -1,0 +1,25 @@
+<section class="ns-data-table" [attr.aria-label]="label()" [attr.aria-busy]="loading()">
+  @if (!server() && searchFields().length) {
+    <div class="flex flex-wrap align-items-center justify-content-between gap-2 ns-table-toolbar">
+      <span class="ns-table-caption">{{ label() }}</span>
+      <label class="ns-table-search"><span>Filtrar resultados</span>
+        <input pInputText #query type="search" placeholder="Buscar en la tabla" (input)="table.filterGlobal(query.value, 'contains')" />
+      </label>
+      <button type="button" class="ns-clear" (click)="query.value = ''; table.clear()">Limpiar</button>
+    </div>
+  }
+  <p-table #table [value]="rows()" [loading]="loading()" [rowHover]="true" [stripedRows]="true"
+    [scrollable]="true" [tableStyle]="{'min-width': '100%'}"
+    [globalFilterFields]="searchFields()" [paginator]="!server() && localPagination() && rows().length > size()"
+    [rows]="size()" [rowsPerPageOptions]="[10, 20, 50]" [showCurrentPageReport]="true" currentPageReportTemplate="{first}–{last} de {totalRecords}">
+    <ng-template #header><ng-container [ngTemplateOutlet]="headerTemplate()" /></ng-template>
+    <ng-template #body let-row><ng-container [ngTemplateOutlet]="bodyTemplate()" [ngTemplateOutletContext]="{ $implicit: row }" /></ng-template>
+    <ng-template #emptymessage><tr><td [attr.colspan]="columns()"><div class="ns-table-empty" role="status">{{ loading() ? 'Cargando…' : empty() }}</div></td></tr></ng-template>
+  </p-table>
+  @if (server()) {
+    <div class="flex flex-wrap align-items-center justify-content-between gap-2 ns-table-footer">
+      <span aria-live="polite">{{ total() }} registros · Página {{ page() }} de {{ pageCount() }}</span>
+      <p-paginator [attr.inert]="disabled() || loading() ? '' : null" [first]="(page()-1)*size()" [rows]="size()" [totalRecords]="total()" [showCurrentPageReport]="false" (onPageChange)="changePage($event)" />
+    </div>
+  }
+</section>

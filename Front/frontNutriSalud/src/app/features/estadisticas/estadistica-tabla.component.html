@@ -1,0 +1,17 @@
+<section class="card" style="padding:20px;margin-bottom:16px">
+  <div class="card-heading"><div><h3>{{ titulo() }} ({{ unidad() }})</h3><p>{{ resumen().cantidad }} observaciones · desviación poblacional</p></div></div>
+  <app-data-table label="Resumen estadístico" [rows]="[resumen()]" [columns]="8" empty="No se encontraron registros." [size]="20" [localPagination]="false">
+<ng-template #tableHeader><tr><th>Promedio</th><th>Mediana</th><th>Mínimo</th><th>Máximo</th><th>Desv. estándar</th><th>P25</th><th>P50</th><th>P75</th></tr></ng-template>
+<ng-template #tableBody let-row><tr><td>{{ row.promedio ?? '—' }}</td><td>{{ row.mediana ?? '—' }}</td><td>{{ row.minimo ?? '—' }}</td><td>{{ row.maximo ?? '—' }}</td><td>{{ row.desviacion_estandar ?? '—' }}</td><td>{{ row.percentil_25 ?? '—' }}</td><td>{{ row.percentil_50 ?? '—' }}</td><td>{{ row.percentil_75 ?? '—' }}</td></tr></ng-template>
+</app-data-table>
+  <h3 style="margin-top:20px">Evolución por período</h3>
+  <app-data-table label="Evolución por período" [rows]="evolucion()" [columns]="6" empty="Sin observaciones." [size]="20" [searchFields]="['desde', 'hasta', 'evaluaciones', 'trabajadores_unicos', 'resumen.promedio', 'resumen.mediana']">
+<ng-template #tableHeader><tr><th>Desde (Lima)</th><th>Hasta exclusivo</th><th>Evaluaciones</th><th>Trabajadores únicos</th><th>Promedio</th><th>Mediana</th></tr></ng-template>
+<ng-template #tableBody let-p><tr><td>{{ p.desde.replace('T',' ') }}</td><td>{{ p.hasta.replace('T',' ') }}</td><td>{{ p.evaluaciones }}</td><td>{{ p.trabajadores_unicos }}</td><td>{{ p.resumen.promedio ?? '—' }}</td><td>{{ p.resumen.mediana ?? '—' }}</td></tr></ng-template>
+</app-data-table>
+  <h3 style="margin-top:20px">Comparación entre empresas</h3>
+  <app-data-table label="Comparación por empresa" [rows]="empresas()" [columns]="5" empty="Sin observaciones." [size]="20" [searchFields]="['razon_social', 'evaluaciones', 'trabajadores_unicos', 'resumen.promedio', 'resumen.mediana']">
+<ng-template #tableHeader><tr><th>Empresa</th><th>Evaluaciones</th><th>Trabajadores únicos</th><th>Promedio</th><th>Mediana</th></tr></ng-template>
+<ng-template #tableBody let-e><tr><td>{{ e.razon_social }}</td><td>{{ e.evaluaciones }}</td><td>{{ e.trabajadores_unicos }}</td><td>{{ e.resumen.promedio ?? '—' }}</td><td>{{ e.resumen.mediana ?? '—' }}</td></tr></ng-template>
+</app-data-table>
+</section>

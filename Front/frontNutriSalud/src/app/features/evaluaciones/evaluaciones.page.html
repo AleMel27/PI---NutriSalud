@@ -1,229 +1,34 @@
-<header class="page-header compact">
-  <div>
-    <p class="eyebrow">Nueva evaluación</p>
-    <h1>Registrar resultados</h1>
-    <p class="subtitle">Los cálculos se actualizan a medida que ingresas los datos.</p>
-  </div>
-  <a class="secondary-button" routerLink="/historial">
-    <app-icon name="clipboard" [size]="18" /> Ver historial
-  </a>
-</header>
-
-<div class="segmented" role="tablist" aria-label="Tipo de evaluación">
-  <button
-    type="button"
-    role="tab"
-    [attr.aria-selected]="type() === 'imc'"
-    [class.active]="type() === 'imc'"
-    (click)="setType('imc')"
-  >
-    <app-icon name="ruler" [size]="18" /> Evaluación IMC
-  </button>
-  <button
-    type="button"
-    role="tab"
-    [attr.aria-selected]="type() === 'jump'"
-    [class.active]="type() === 'jump'"
-    (click)="setType('jump')"
-  >
-    <app-icon name="activity" [size]="18" /> Salto vertical
-  </button>
-</div>
-
+<header class="page-header compact"><div><p class="eyebrow">Registro clínico</p><h1>{{ editing() ? 'Corregir evaluación' : 'Registrar resultados' }}</h1><p class="subtitle">Resultados calculados y guardados por NutriSalud.</p></div><a class="secondary-button" routerLink="/historial">Ver historial</a></header>
+<div class="segmented" role="tablist" aria-label="Tipo de evaluación"><button type="button" [class.active]="type === 'imc'" [disabled]="editing() || busy() || saved()" (click)="setType('imc')">Evaluación IMC</button><button type="button" [class.active]="type === 'jump'" [disabled]="editing() || busy() || saved()" (click)="setType('jump')">Salto vertical</button></div>
 <div class="evaluation-layout">
-  <form (ngSubmit)="submit()" class="card evaluation-form">
-    <div class="form-section">
-      <div class="section-number">1</div>
-      <div>
-        <h2>Trabajador</h2>
-        <p>Selecciona a la persona que estás evaluando.</p>
-      </div>
-    </div>
-
-    <label class="field-label">
-      Trabajador
-      <div class="input-shell">
-        <app-icon name="search" [size]="18" />
-        <select
-          name="workerId"
-          [ngModel]="selectedWorkerId()"
-          (ngModelChange)="selectedWorkerId.set($event)"
-        >
-          @for (worker of state.workers(); track worker.id) {
-            <option [value]="worker.id">{{ worker.name }}</option>
-          }
-        </select>
-      </div>
-    </label>
-
-    @if (selectedWorker(); as worker) {
-      <div class="selected-worker">
-        <app-avatar [initials]="worker.initials" [color]="worker.color" />
-        <div>
-          <strong>{{ worker.name }}</strong>
-          <span>{{ worker.company }} · {{ worker.role }}</span>
-          <small>{{ worker.email }}</small>
-        </div>
-        <span class="verified"> <app-icon name="check" [size]="14" /> Correo verificado </span>
-      </div>
+  <form class="card evaluation-form" #evaluationForm="ngForm" (ngSubmit)="evaluationForm.valid && submit()">
+    @if (error()) { <p role="alert">{{ error() }}</p> }
+    @if (busy()) { <p role="status">Procesando…</p> }
+    <div class="form-section"><div class="section-number">1</div><div><h2>Trabajador</h2><p>Selecciona a la persona que estás evaluando.</p></div></div>
+    @if (!editing()) {
+      <label class="field-label">Buscar trabajador<span class="input-shell"><input name="search" [(ngModel)]="search" [disabled]="busy() || saved()" maxlength="150" /></span></label>
+      <div class="modal-actions"><button type="button" class="secondary-button" (click)="list()" [disabled]="busy() || saved()">Buscar</button><button type="button" class="secondary-button" (click)="list(page()-1)" [disabled]="busy() || saved() || page() <= 1">Anterior</button><button type="button" class="secondary-button" (click)="list(page()+1)" [disabled]="busy() || saved() || page() >= pages()">Siguiente</button></div>
+      <label class="field-label">Trabajador<span class="input-shell"><select name="worker" [(ngModel)]="workerId" (ngModelChange)="select()" [disabled]="busy() || saved()" required><option [ngValue]="0">Seleccionar</option>@if (worker(); as selected) { @if (!workers().includes(selected)) { <option [ngValue]="selected.id_trabajador">{{ selected.nombres }} {{ selected.apellidos }}</option> } } @for (item of workers(); track item.id_trabajador) { @if (item.id_trabajador !== worker()?.id_trabajador || item === worker()) { <option [ngValue]="item.id_trabajador">{{ item.nombres }} {{ item.apellidos }}</option> } }</select></span></label>
     }
-
-    <div class="form-divider"></div>
-
-    <div class="form-section">
-      <div class="section-number">2</div>
-      <div>
-        <h2>{{ type() === 'imc' ? 'Medidas corporales' : 'Datos de la prueba' }}</h2>
-        <p>
-          {{
-            type() === 'imc'
-              ? 'Ingresa el peso y la talla medidos hoy.'
-              : 'Registra el alcance de pie y la altura máxima alcanzada.'
-          }}
-        </p>
-      </div>
-    </div>
-
-    @if (type() === 'imc') {
-      <div class="field-grid">
-        <label class="field-label">
-          Peso
-          <span class="input-with-unit">
-            <input
-              type="number"
-              name="weight"
-              min="20"
-              max="300"
-              step="0.1"
-              [ngModel]="weight()"
-              (ngModelChange)="weight.set($event)"
-              required
-            />
-            <b>kg</b>
-          </span>
-        </label>
-        <label class="field-label">
-          Talla
-          <span class="input-with-unit">
-            <input
-              type="number"
-              name="height"
-              min="1"
-              max="2.4"
-              step="0.01"
-              [ngModel]="height()"
-              (ngModelChange)="height.set($event)"
-              required
-            />
-            <b>m</b>
-          </span>
-        </label>
-      </div>
-    } @else {
-      <div class="field-grid">
-        <label class="field-label">
-          Alcance de pie
-          <span class="input-with-unit">
-            <input
-              type="number"
-              name="reach"
-              min="100"
-              max="300"
-              [ngModel]="reach()"
-              (ngModelChange)="reach.set($event)"
-              required
-            />
-            <b>cm</b>
-          </span>
-        </label>
-        <label class="field-label">
-          Altura alcanzada
-          <span class="input-with-unit">
-            <input
-              type="number"
-              name="jump"
-              min="100"
-              max="400"
-              [ngModel]="jump()"
-              (ngModelChange)="jump.set($event)"
-              required
-            />
-            <b>cm</b>
-          </span>
-        </label>
-      </div>
-    }
-
-    <label class="field-label">
-      Observaciones
-      <textarea
-        name="notes"
-        rows="3"
-        [ngModel]="notes()"
-        (ngModelChange)="notes.set($event)"
-        placeholder="Añade una nota clínica opcional..."
-      ></textarea>
-    </label>
-
-    <label class="checkbox-row">
-      <input
-        type="checkbox"
-        name="sendEmail"
-        [ngModel]="sendEmail()"
-        (ngModelChange)="sendEmail.set($event)"
-      />
-      <span>
-        <strong>Enviar resultado por correo</strong>
-        <small>Se simulará una notificación al guardar la evaluación.</small>
-      </span>
-    </label>
-
-    <button class="primary-button form-submit" type="submit">
-      <app-icon name="check" [size]="18" /> Guardar y notificar
-    </button>
+    @if (worker(); as person) { <div class="selected-worker"><div><strong>{{ person.nombres }} {{ person.apellidos }}</strong><p>{{ person.correo_verificado ? 'Correo verificado' : 'Correo sin verificar' }}</p><p>{{ person.activo ? 'Activo' : 'Inactivo' }}</p></div></div> }
+    @if (type === 'jump') { <p>Autorización de salto: <strong>{{ status()?.estado | estadoAutorizacion }}</strong></p> }
+    <a routerLink="/trabajadores">Gestionar correo y autorización en Trabajadores</a>
+    <div class="form-divider"></div><div class="form-section"><div class="section-number">2</div><div><h2>Mediciones</h2><p>Introduce los valores medidos.</p></div></div>
+    <label class="field-label">Peso (kg)<span class="input-shell"><input name="weight" [(ngModel)]="weight" inputmode="decimal" required [disabled]="busy() || saved()" /></span></label>
+    @if (type === 'imc') { <label class="field-label">Talla (m)<span class="input-shell"><input name="height" [(ngModel)]="height" inputmode="decimal" required [disabled]="busy() || saved()" /></span></label> }
+    @else { <label class="field-label">Alcance de pie (cm)<span class="input-shell"><input name="reach" [(ngModel)]="reach" inputmode="decimal" required [disabled]="busy() || saved()" /></span></label><label class="field-label">Alcance de salto (cm)<span class="input-shell"><input name="jump" [(ngModel)]="jump" inputmode="decimal" required [disabled]="busy() || saved()" /></span></label> }
+    <label class="field-label">Fecha de evaluación (hora de Perú)<span class="input-shell"><input type="datetime-local" step="1" name="date" [(ngModel)]="date" required [disabled]="busy() || saved()" /></span></label>
+    @if (!editing() || auth.user()?.rol === 'MEDICO_OCUPACIONAL') { <label class="field-label">Observaciones<span class="input-shell"><textarea name="notes" [(ngModel)]="notes" maxlength="255" [disabled]="busy() || saved()"></textarea></span></label> }
+    @if (editing()) { <label class="field-label">Motivo de corrección<span class="input-shell"><textarea name="reason" [(ngModel)]="reason" maxlength="500" required [disabled]="busy() || saved()"></textarea></span></label> }
+    <div class="modal-actions"><button class="primary-button" type="submit" [disabled]="busy() || saved() || !ready() || !worker() || !evaluationForm.valid">{{ editing() ? 'Guardar corrección' : 'Registrar evaluación' }}</button></div>
   </form>
-
-  <aside class="result-panel">
-    <div [class]="'result-orb' + (type() === 'jump' ? ' purple-result' : '')">
-      <span>{{ type() === 'imc' ? bmi().toFixed(1) : jumpHeight() }}</span>
-      <small>{{ type() === 'imc' ? 'IMC' : 'cm' }}</small>
-    </div>
-    <p class="result-kicker">Resultado calculado</p>
-    <h2>{{ type() === 'imc' ? bmiLabel() : jumpLabel() }}</h2>
-    <p>
-      {{
-        type() === 'imc'
-          ? 'El resultado se encuentra dentro de los valores recomendados para adultos.'
-          : 'La altura de salto refleja una buena capacidad de potencia del tren inferior.'
-      }}
-    </p>
-
-    <div class="range-scale">
-      <div class="scale-track">
-        <i [style.left]="scaleIndicatorLeft()"></i>
-      </div>
-      <div>
-        <span>{{ type() === 'imc' ? 'Bajo' : 'Inicial' }}</span>
-        <span>{{ type() === 'imc' ? 'Saludable' : 'Bueno' }}</span>
-        <span>{{ type() === 'imc' ? 'Elevado' : 'Excelente' }}</span>
-      </div>
-    </div>
-
-    <div class="result-detail">
-      <span><app-icon name="user" [size]="18" /> Trabajador</span>
-      <strong>{{ selectedWorker()?.name }}</strong>
-    </div>
-    <div class="result-detail">
-      <span><app-icon name="clipboard" [size]="18" /> Evaluación</span>
-      <strong>{{ type() === 'imc' ? 'IMC' : 'Salto vertical' }}</strong>
-    </div>
-    <div class="result-detail">
-      <span><app-icon name="mail" [size]="18" /> Notificación</span>
-      <strong>{{ sendEmail() ? 'Lista para enviar' : 'Sin envío automático' }}</strong>
-    </div>
-
-    <p class="result-note">
-      Este resultado es informativo y debe ser interpretado por el médico ocupacional.
-    </p>
-  </aside>
+  <section class="card evaluation-form"><h2>Resultado registrado</h2>
+    @if (result(); as detail) {
+      <p role="status">Evaluación guardada correctamente. ID: {{ detail.id_evaluacion }}</p>
+      @if ('imc' in detail) { <h2>IMC: {{ detail.imc }}</h2><p>{{ detail.clasificacion.nombre }}</p> }
+      @else { <h2>Altura: {{ detail.altura_salto_cm }} cm</h2><p>Potencia pico estimada: {{ detail.potencia_pico_w }} W</p> }
+      <p>El resultado se registró; el envío por correo se procesa aparte.</p>
+      @if (!editing()) { <button class="secondary-button" (click)="reset()">Nueva medición</button> }
+    } @else { <p class="subtitle">El resultado definitivo aparecerá al guardar la evaluación.</p> }
+  </section>
 </div>
