@@ -83,6 +83,17 @@ def registrar(db: Session, datos: AutorizacionSaltoVerticalCreate, *, actor: Usu
             )
         except ValidationError:
             raise AppError(422, "Los datos de la solicitud no son válidos", "ERROR_VALIDACION") from None
+        if interno.estado == Decision.AUTORIZADO:
+            if interno.fecha_vencimiento is None:
+                raise AppError(422, "La autorización requiere fecha de vencimiento", "ERROR_VALIDACION")
+            # El trabajador y su empresa ya están bloqueados por _trabajador.
+            # Lectura bloqueante: dos solicitudes concurrentes no pueden renovar a la vez.
+            anterior = repository.obtener_ultima(
+                db, datos.id_trabajador, hasta=ahora, bloquear=True, incluir_observacion=False,
+            )
+            if _estado_efectivo(anterior, ahora) == Estado.AUTORIZADO:
+                raise AppError(409, "Ya existe una autorización vigente", "AUTORIZACION_VIGENTE")
+        # NO_AUTORIZADO sigue disponible para una revocación médica justificada.
         decision = repository.registrar(db, AutorizacionSaltoVertical(**interno.model_dump()))
         auditoria_service.registrar(db, AuditoriaCreateInterna(
             id_usuario=actor.id_usuario, accion="REGISTRAR_DECISION", entidad="autorizacion_salto_vertical",

@@ -38,6 +38,8 @@ def entorno_medico(db, datos, roles_rbac, motor_pruebas, monkeypatch):
 
 
 def entrada_medica(entorno, *, estado='AUTORIZADO', vencimiento=None):
+    if estado == 'AUTORIZADO' and vencimiento is None:
+        vencimiento = entorno.reloj.ahora + timedelta(days=30)
     return schemas.AutorizacionSaltoVerticalCreate(id_trabajador=entorno.trabajador,
         estado=estado, observacion='Observación médica sintética confidencial', fecha_vencimiento=vencimiento)
 

@@ -164,3 +164,26 @@ def test_medico_con_cambio_concurrente_relee_estado_sin_invertir_coordinador(db,
             AutorizacionSaltoVertical.id_trabajador == e.trabajador)) == (1 if primera == 'decision' else 0)
         assert lector.scalar(select(func.count()).select_from(Auditoria).where(
             Auditoria.entidad == 'usuario', Auditoria.id_entidad == medico_id)) == 1
+
+
+def test_dos_autorizaciones_vigentes_simultaneas_solo_una(db, entorno_medico, motor_pruebas):
+    e = entorno_medico
+    barrera = Barrier(2)
+    ids = [e.actores[RolNombre.MEDICO_OCUPACIONAL], e.actores['otro_medico']]
+    def decidir(numero):
+        with Session(motor_pruebas, autoflush=False, expire_on_commit=True) as session:
+            actor = session.get(Usuario, ids[numero])
+            barrera.wait(timeout=5)
+            try:
+                servicio.registrar(session, entrada_medica(e), actor=actor)
+                return 'AUTORIZADO'
+            except AppError as error:
+                assert not session.in_transaction()
+                return error.code
+    with ThreadPoolExecutor(max_workers=2) as ejecutor:
+        futuros = [ejecutor.submit(decidir, i) for i in range(2)]
+        resultados = [f.result(timeout=15) for f in futuros]
+    assert sorted(resultados) == ['AUTORIZACION_VIGENTE', 'AUTORIZADO']
+    with Session(motor_pruebas) as lector:
+        assert lector.scalar(select(func.count()).select_from(AutorizacionSaltoVertical).where(
+            AutorizacionSaltoVertical.id_trabajador == e.trabajador)) == 1

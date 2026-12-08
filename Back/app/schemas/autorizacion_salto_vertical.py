@@ -34,6 +34,8 @@ class AutorizacionSaltoVerticalCreate(Entrada):
 
     @model_validator(mode="after")
     def validar_solicitud(self) -> Self:
+        if self.estado == EstadoAutorizacionSaltoVertical.AUTORIZADO and self.fecha_vencimiento is None:
+            raise ValueError("La autorización requiere fecha de vencimiento")
         if self.fecha_vencimiento is not None:
             if self.estado != EstadoAutorizacionSaltoVertical.AUTORIZADO:
                 raise ValueError("NO_AUTORIZADO no admite vencimiento")

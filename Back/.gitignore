@@ -119,3 +119,6 @@ backups/
 *.pem
 *.p12
 *.pfx
+
+# Documentación interna completa
+/docs/

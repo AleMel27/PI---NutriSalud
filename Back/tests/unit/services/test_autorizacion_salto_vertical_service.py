@@ -47,12 +47,12 @@ def entorno(db, monkeypatch):
 
 def entrada(**cambios):
     return schemas.AutorizacionSaltoVerticalCreate(id_trabajador=7, estado=Decision.AUTORIZADO,
-        observacion=OBSERVACION).model_copy(update=cambios)
+        observacion=OBSERVACION, fecha_vencimiento=AHORA + timedelta(days=1)).model_copy(update=cambios)
 
 
-@pytest.mark.parametrize('estado,vencimiento', [(Decision.AUTORIZADO, None),
-    (Decision.AUTORIZADO, AHORA + timedelta(minutes=1)), (Decision.NO_AUTORIZADO, None)])
+@pytest.mark.parametrize('estado,vencimiento', [(Decision.AUTORIZADO, AHORA + timedelta(minutes=1)), (Decision.NO_AUTORIZADO, None)])
 def test_registrar_decision_medico_fecha_servidor_y_auditoria_minima(db, entorno, estado, vencimiento):
+    entorno.ultima.return_value = None
     orden = []
     def registrar(session, decision):
         decision.id_autorizacion = 12
@@ -70,7 +70,10 @@ def test_registrar_decision_medico_fecha_servidor_y_auditoria_minima(db, entorno
     assert (evento.id_usuario, evento.entidad, evento.id_entidad) == (9, 'autorizacion_salto_vertical', 12)
     assert OBSERVACION not in evento.model_dump_json()
     assert orden == ['registrar', 'auditar', 'commit']
-    entorno.ultima.assert_not_called()
+    if estado == Decision.AUTORIZADO:
+        entorno.ultima.assert_called_once_with(db, 7, hasta=AHORA, bloquear=True, incluir_observacion=False)
+    else:
+        entorno.ultima.assert_not_called()
     db.rollback.assert_not_called()
     assert entorno.decision.id_autorizacion == 11  # La anterior no se modifica.
 
@@ -148,6 +151,7 @@ def test_revalida_vencimiento_con_fecha_decision_real(db, entorno, estado, venci
 
 @pytest.mark.parametrize('paso', ['registrar', 'auditar', 'commit'])
 def test_fallos_de_escritura_revierte_y_no_devuelve_exito(db, entorno, paso):
+    entorno.ultima.return_value = None
     fallo = OperationalError('ficticio', {}, Exception('error interno ficticio'))
     (db.commit if paso == 'commit' else getattr(entorno, paso)).side_effect = fallo
     with pytest.raises(OperationalError) as error:
@@ -286,3 +290,34 @@ def test_helper_rechaza_decision_actual_de_otro_trabajador(db, entorno):
         servicio.exigir_vigente(db, 7, AHORA, actor=entorno.actor)
     assert error.value.code == 'AUTORIZACION_NO_VIGENTE'
     db.commit.assert_not_called()
+
+
+@pytest.mark.parametrize('vencimiento', [None, AHORA + timedelta(seconds=1)])
+def test_impide_autorizar_durante_vigencia(db, entorno, vencimiento):
+    entorno.decision.fecha_vencimiento = vencimiento
+    with pytest.raises(AppError) as error:
+        servicio.registrar(db, entrada(), actor=entorno.actor)
+    assert (error.value.status_code, error.value.code) == (409, 'AUTORIZACION_VIGENTE')
+    entorno.registrar.assert_not_called()
+    entorno.auditar.assert_not_called()
+    db.rollback.assert_called_once()
+
+
+def test_renueva_al_vencer_exactamente(db, entorno):
+    entorno.decision.fecha_vencimiento = AHORA
+    salida = servicio.registrar(db, entrada(), actor=entorno.actor)
+    assert salida.estado == Decision.AUTORIZADO and salida.id_autorizacion == 12
+    assert entorno.decision.fecha_vencimiento == AHORA
+
+
+def test_revocacion_anticipada(db, entorno):
+    salida = servicio.registrar(db, entrada(estado=Decision.NO_AUTORIZADO, fecha_vencimiento=None), actor=entorno.actor)
+    assert salida.estado == Decision.NO_AUTORIZADO
+    assert entorno.decision.estado == Decision.AUTORIZADO
+
+
+def test_servicio_rechaza_autorizacion_sin_vencimiento(db, entorno):
+    with pytest.raises(AppError) as error:
+        servicio.registrar(db, entrada(fecha_vencimiento=None), actor=entorno.actor)
+    assert error.value.status_code == 422
+    entorno.registrar.assert_not_called()

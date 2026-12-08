@@ -78,7 +78,7 @@ def test_textos_del_contrato(campo, maximo):
 
 @pytest.mark.parametrize("estado", ["AUTORIZADO", "NO_AUTORIZADO"])
 def test_decisiones_validas(estado):
-    assert AutorizacionSaltoVerticalCreate(**dict(AUTORIZACION_PUBLICA, estado=estado)).estado.value == estado
+    assert AutorizacionSaltoVerticalCreate(**dict(AUTORIZACION_PUBLICA, estado=estado, fecha_vencimiento=AUTORIZACION_PUBLICA["fecha_vencimiento"] if estado == "AUTORIZADO" else None)).estado.value == estado
 
 
 @pytest.mark.parametrize("estado", ["PENDIENTE", "VENCIDO", "OTRO", "autorizado", None])
@@ -108,7 +108,7 @@ def test_vencimiento_interno_posterior():
     assert AutorizacionSaltoVerticalCreateInterno(**dict(AUTORIZACION, fecha_vencimiento=fecha)).fecha_vencimiento == fecha
 
 
-@pytest.mark.parametrize("estado,desfase,valido", [("AUTORIZADO", None, True), ("NO_AUTORIZADO", None, True),
+@pytest.mark.parametrize("estado,desfase,valido", [("AUTORIZADO", None, False), ("NO_AUTORIZADO", None, True),
     ("AUTORIZADO", -1, False), ("AUTORIZADO", 0, False), ("AUTORIZADO", 1, True), ("NO_AUTORIZADO", 1, False)])
 def test_vencimiento_publico_hora_peru(monkeypatch, estado, desfase, valido):
     from datetime import timedelta, timezone
@@ -123,7 +123,7 @@ def test_vencimiento_publico_hora_peru(monkeypatch, estado, desfase, valido):
         with pytest.raises(ValidationError) as error:
             AutorizacionSaltoVerticalCreate(**datos)
         detalle = error.value.errors(include_input=False)[0]
-        regla = "NO_AUTORIZADO" if estado == "NO_AUTORIZADO" else "posterior"
+        regla = "NO_AUTORIZADO" if estado == "NO_AUTORIZADO" else ("vencimiento" if desfase is None else "posterior")
         assert detalle["loc"] == () and regla in str(detalle["ctx"]["error"])
 
 
@@ -185,6 +185,10 @@ def test_null_segun_cada_campo_del_contrato(contrato, datos):
     campos_anulables = ['fecha_vencimiento', 'ultima_decision']
     for campo in contrato.model_fields:
         entrada = dict(datos, **{campo: None})
+        if contrato is AutorizacionSaltoVerticalCreate and campo == 'fecha_vencimiento':
+            with pytest.raises(ValidationError, match="requiere fecha de vencimiento"):
+                contrato(**entrada)
+            continue
         if campo in campos_anulables:
             assert contrato(**entrada).model_dump()[campo] is None
         else:

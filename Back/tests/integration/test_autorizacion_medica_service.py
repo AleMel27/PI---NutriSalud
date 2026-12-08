@@ -29,7 +29,7 @@ def test_registro_real_conserva_historial_medico_servidor_y_auditoria(db, entorn
     assert primera.fecha_decision + timedelta(seconds=1) == segunda.fecha_decision == e.reloj.ahora
     with Session(motor_pruebas) as lector:
         antigua = lector.get(AutorizacionSaltoVertical, primera.id_autorizacion)
-        assert antigua.estado == 'AUTORIZADO' and antigua.fecha_vencimiento is None
+        assert antigua.estado == 'AUTORIZADO' and antigua.fecha_vencimiento == primera.fecha_vencimiento
         assert not lector.get(Trabajador, e.trabajador).correo_verificado
         eventos = lector.scalars(select(Auditoria).where(Auditoria.entidad == 'autorizacion_salto_vertical',
             Auditoria.id_entidad.in_([primera.id_autorizacion, segunda.id_autorizacion]))).all()
@@ -193,9 +193,9 @@ def test_registrar_decision_selects_sin_refresh_posterior(db, entorno_medico, mo
         actor = nueva.get(Usuario, e.actores[RolNombre.MEDICO_OCUPACIONAL])
         consultas.clear()
         salida = servicio.registrar(nueva, entrada_medica(e), actor=actor)
-        assert len(consultas) == 4 and not nueva.in_transaction()
+        assert len(consultas) == 5 and not nueva.in_transaction()
     salida.model_dump_json()
-    assert len(consultas) == 4
+    assert len(consultas) == 5
 
 
 def test_auditoria_fallida_revierte_solo_decision_nueva(db, entorno_medico, motor_pruebas, monkeypatch):

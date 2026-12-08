@@ -39,7 +39,7 @@ AUTORIZACION = {
     "observacion": "Revisión médica preventiva", "fecha_decision": FECHA, "fecha_vencimiento": None,
 }
 AUTORIZACION_PUBLICA = {"id_trabajador": 1, "estado": "AUTORIZADO",
-    "observacion": "Revisión médica preventiva", "fecha_vencimiento": None}
+    "observacion": "Revisión médica preventiva", "fecha_vencimiento": datetime.now().replace(microsecond=0) + timedelta(days=30)}
 AUTORIZACION_RESPUESTA = dict(AUTORIZACION, id_autorizacion=1)
 TIPO = {"codigo": "IMC", "nombre": "Índice de masa corporal", "descripcion": None}
 TIPO_RESPUESTA = dict(TIPO, id_tipo_evaluacion=1)
