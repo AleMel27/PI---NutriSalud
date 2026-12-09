@@ -1,3 +1,7 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { DatePickerModule } from 'primeng/datepicker';
+import { DialogModule } from 'primeng/dialog';
+import { CivilDatePipe, civilString } from '../../shared/forms/civil-form';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { UiFeedbackService } from '../../core/services/ui-feedback.service';
 import { UiConfirmationService } from '../../core/services/ui-confirmation.service';
@@ -22,11 +26,11 @@ import { AvatarComponent } from '../../shared/components/avatar/avatar.component
 
 @Component({
   selector: 'app-trabajadores-page', standalone: true,
-  imports: [SelectModule, InputTextModule, ButtonModule, RouterLink, EstadoAutorizacionPipe, FechaLimaPipe, FormsModule, IconComponent, AvatarComponent, AccionesClinicasComponent],
+  imports: [CivilDatePipe, DialogModule, DatePickerModule, SelectModule, InputTextModule, ButtonModule, RouterLink, EstadoAutorizacionPipe, FechaLimaPipe, FormsModule, IconComponent, AvatarComponent, AccionesClinicasComponent],
   templateUrl: './trabajadores.page.html', styleUrl: '../../shared/data-table/table-filters.css',
   styles: `
     .field-label { position: relative; }
-    .input-shell.invalid { border-color: var(--red); background: #fffafa; }
+    .ns-prime-field.invalid { border-color: var(--red); background: #fffafa; }
     .field-error { margin: 0; color: var(--red); font-size: 11px; font-weight: 550; line-height: 1.3; }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -41,6 +45,8 @@ export class TrabajadoresPage {
   readonly saving = signal(false);
   readonly error = signal('');
   readonly formError = signal('');
+  readonly nombresInvalidAttempt = signal(false);
+  readonly correoDuplicado = signal(false);
   readonly apellidosInvalidAttempt = signal(false);
   readonly apellidosPattern = '^(?=.*[A-Za-zÁÉÍÓÚáéíóúÜüÑñ])[A-Za-zÁÉÍÓÚáéíóúÜüÑñ ]+$';
   
@@ -125,6 +131,8 @@ export class TrabajadoresPage {
     if (!this.canEdit() || this.saving()) return;
     this.selected.set(row);
     this.formError.set('');
+    this.nombresInvalidAttempt.set(false);
+    this.correoDuplicado.set(false);
     this.apellidosInvalidAttempt.set(false);
     
     this.form = row ? { id_empresa: row.id_empresa, tipo_documento: row.tipo_documento, numero_documento: row.numero_documento, nombres: row.nombres, apellidos: row.apellidos, fecha_nacimiento: row.fecha_nacimiento, sexo: row.sexo, correo: row.correo, telefono: row.telefono, cargo: row.cargo, area: row.area } : { id_empresa: 0, tipo_documento: 'DNI', numero_documento: '', nombres: '', apellidos: '', fecha_nacimiento: '', sexo: 'M', correo: '', telefono: '', cargo: '', area: '' };
@@ -151,6 +159,10 @@ export class TrabajadoresPage {
       const msg = this.documentoErrorMessage(datos.tipo_documento);
       this.formError.set(msg); this.feedback.warn(msg); return;
     }
+    if (!this.isApellidosValidos(datos.nombres)) {
+      const msg = 'Los nombres solo pueden contener letras';
+      this.formError.set(msg); this.feedback.warn(msg); return;
+    }
     if (!this.isApellidosValidos(datos.apellidos)) {
       const msg = 'Los apellidos solo pueden contener letras';
       this.formError.set(msg); this.feedback.warn(msg); return;
@@ -163,13 +175,18 @@ export class TrabajadoresPage {
     this.formError.set('');
     try {
       if (row) {
-        const { id_empresa: _empresa, ...cambios } = datos;
+        const { id_empresa: _empresa, tipo_documento: _tipo, numero_documento: _documento, ...cambios } = datos;
         await this.api.editarTrabajador(row.id_trabajador, cambios);
       } else await this.api.crearTrabajador(datos);
       this.modal.set(false);
       
       this.feedback.success(row ? 'Registro actualizado.' : 'Registro creado.');
-    } catch (error) { const msg = apiErrorMessage(error); this.formError.set(msg); this.feedback.error(msg); return; }
+    } catch (error) {
+      const duplicate = error instanceof HttpErrorResponse && error.status === 409 && error.error?.code === 'CORREO_DUPLICADO';
+      this.correoDuplicado.set(duplicate);
+      const msg = duplicate ? 'El correo electrónico ya está registrado para otro trabajador.' : apiErrorMessage(error);
+      this.formError.set(msg); this.feedback.error(msg); return;
+    }
     finally { this.saving.set(false); }
     await this.load(row ? this.data()?.page ?? 1 : 1);
   }
@@ -190,6 +207,10 @@ export class TrabajadoresPage {
     await this.load(page);
   }
 
+  readonly civilString = civilString;
+  readonly editorCompanyOptions = computed(() => this.companies().map(c => ({label: c.razon_social, value: c.id_empresa, disabled: !c.activo})));
+  readonly documentOptions = [{label:'DNI',value:'DNI'}, {label:'CE',value:'CE'}, {label:'Pasaporte',value:'PASAPORTE'}];
+  readonly sexOptions = [{label:'Masculino',value:'M'}, {label:'Femenino',value:'F'}];
   documentMaxLength(tipo: TrabajadorDatos['tipo_documento'] = this.form.tipo_documento): number {
     return tipo === 'DNI' ? 8 : 9;
   }
@@ -224,6 +245,20 @@ export class TrabajadoresPage {
     docModel.control.setValue(sanitized);
   }
 
+  onNombreInput(event: Event, model: NgModel): void {
+    const input = event.target as HTMLInputElement;
+    const raw = input.value;
+    const sanitized = raw.replace(/[^A-Za-zÁÉÍÓÚáéíóúÜüÑñ ]/g, '');
+    this.nombresInvalidAttempt.set(raw !== sanitized);
+    if (input.value !== sanitized) input.value = sanitized;
+    this.form.nombres = sanitized;
+    model.control.setValue(sanitized);
+  }
+  nombreError(model: NgModel): string {
+    if (this.nombresInvalidAttempt()) return 'Los nombres solo pueden contener letras';
+    if (!(model.invalid && (model.touched || model.dirty))) return '';
+    return model.hasError('required') ? 'El nombre es obligatorio.' : 'Los nombres solo pueden contener letras';
+  }
   onApellidosInput(event: Event, apellidosModel: NgModel): void {
     const input = event.target as HTMLInputElement;
     const raw = input.value;
@@ -269,7 +304,8 @@ export class TrabajadoresPage {
   isFormValid(): boolean {
     return (
       this.form.id_empresa > 0 &&
-      this.form.nombres.trim().length > 0 &&
+      this.isApellidosValidos(this.form.nombres) &&
+      !this.correoDuplicado() &&
       this.form.correo.trim().length > 0 &&
       !!this.form.fecha_nacimiento &&
       this.isDocumentoValido() &&

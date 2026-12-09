@@ -1,3 +1,6 @@
+import { PasswordModule } from 'primeng/password';
+import { DialogModule } from 'primeng/dialog';
+import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { UiFeedbackService } from '../../core/services/ui-feedback.service';
 import { UiConfirmationService } from '../../core/services/ui-confirmation.service';
@@ -17,11 +20,11 @@ import { IconComponent } from '../../shared/components/icon/icon.component';
 
 @Component({
   selector: 'app-usuarios-page', standalone: true,
-  imports: [DataTableComponent, SelectModule, ButtonModule, TagModule, FormsModule, IconComponent],
+  imports: [InputTextModule, DialogModule, PasswordModule, DataTableComponent, SelectModule, ButtonModule, TagModule, FormsModule, IconComponent],
   templateUrl: './usuarios.page.html', styleUrl: '../../shared/data-table/table-filters.css',
   styles: `
     .field-label { position: relative; }
-    .input-shell.invalid { border-color: var(--red); background: #fffafa; }
+    .ns-prime-field.invalid { border-color: var(--red); background: #fffafa; }
     .field-error { margin: 0; color: var(--red); font-size: 11px; font-weight: 550; line-height: 1.3; }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -52,6 +55,7 @@ export class UsuariosPage {
   password = '';
   readonly stateOptions = [{ label: 'Todos', value: '' }, { label: 'Activos', value: 'true' }, { label: 'Inactivos', value: 'false' }];
   readonly roleOptions = computed(() => [{ label: 'Todos', value: 0 }, ...this.roles().map(role => ({ label: this.roleLabels[role.nombre], value: role.id_rol }))]);
+  readonly editorRoleOptions = computed(() => this.roles().map(role => ({label: this.roleLabels[role.nombre], value: role.id_rol})));
   clearFilters(): void { this.roleFilter = 0; this.activeFilter = ''; void this.load(); }
   async ngOnInit(): Promise<void> {
     await this.load();

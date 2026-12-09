@@ -1,0 +1,10 @@
+.ns-report-card { padding: 24px; }
+.ns-report-card h2 { margin: 0 0 20px; }
+.ns-report-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 16px; align-items: start; }
+.ns-report-field { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
+.ns-report-field label { font-weight: 600; font-size: .875rem; }
+.ns-report-field input, .ns-report-field p-select { width: 100%; }
+.ns-report-field small { color: #526b61; }
+.ns-report-actions { align-self: end; }
+.ns-report-card .subtitle { margin-top: 16px; }
+.ns-report-error { color: #b42318; }

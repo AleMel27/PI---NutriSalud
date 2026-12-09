@@ -1,3 +1,8 @@
+import { TextareaModule } from 'primeng/textarea';
+import { DatePickerModule } from 'primeng/datepicker';
+import { InputNumberModule } from 'primeng/inputnumber';
+import { ButtonModule } from 'primeng/button';
+import { CivilDatePipe, civilString, numberValue, numberString } from '../../shared/forms/civil-form';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { UiFeedbackService } from '../../core/services/ui-feedback.service';
 import { FormsModule } from '@angular/forms';
@@ -15,7 +20,7 @@ import { ahoraLima, decimalValido, fechaApi } from '../../core/services/clinica-
 @Component({
   selector: 'app-evaluaciones-page',
   standalone: true,
-  imports: [EstadoAutorizacionPipe, FormsModule, RouterLink, SelectModule],
+  imports: [CivilDatePipe, ButtonModule, InputNumberModule, DatePickerModule, TextareaModule, EstadoAutorizacionPipe, FormsModule, RouterLink, SelectModule],
   templateUrl: './evaluaciones.page.html',
   styles: `
     .eval-select { width: 100%; }
@@ -45,6 +50,9 @@ export class EvaluacionesPage {
     this.workers().map((w) => ({ label: `${w.nombres} ${w.apellidos}`, value: w.id_trabajador })),
   );
   private workersRequestVersion = 0;
+  readonly civilString = civilString;
+  readonly numberValue = numberValue;
+  readonly numberString = numberString;
   type: 'imc' | 'jump' = 'imc';
   companyId = 0;
   workerId = 0;

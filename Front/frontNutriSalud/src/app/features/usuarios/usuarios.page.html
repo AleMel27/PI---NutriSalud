@@ -23,21 +23,21 @@
   }
 </section>
 @if (modal()) {
-  <div class="modal-backdrop" (click)="close()">
-    <form class="modal-card" role="dialog" aria-modal="true" aria-labelledby="admin-title" (click)="$event.stopPropagation()" (ngSubmit)="editor.valid && isFormValid() && save()" #editor="ngForm">
-      <div class="modal-header"><div><h2 id="admin-title">{{ selected() ? 'Editar' : 'Registrar' }} usuario</h2><p>Completa los datos solicitados.</p></div><button type="button" class="row-button" aria-label="Cerrar" [disabled]="saving()" (click)="close()">×</button></div>
+  <p-dialog [visible]="true" [modal]="true" [draggable]="false" [resizable]="false" [dismissableMask]="false" [closable]="!saving()" [closeOnEscape]="!saving()" (visibleChange)="!$event && close()" appendTo="body" [baseZIndex]="2000" [style]="{width: '760px', maxWidth: 'calc(100vw - 24px)'}" [header]="selected() ? 'Editar usuario' : 'Registrar usuario'">
+    <form class="ns-form-content" (ngSubmit)="editor.valid && isFormValid() && save()" #editor="ngForm">
+      <p class="subtitle mb-3">Completa los datos solicitados.</p>
       @if (formError()) { <p role="alert" class="subtitle">{{ formError() }}</p> }
       <div class="field-grid">
-        <label class="field-label">Nombres<span class="input-shell" [class.invalid]="!!nombreError('nombres', nombresInput)"><input type="text" name="nombres" #nombresInput="ngModel" [(ngModel)]="form.nombres" (input)="onNombreInput('nombres', $event, nombresInput)" (blur)="nombresInvalidAttempt.set(false)" [pattern]="soloLetrasPattern" [disabled]="saving()" maxlength="80" required /></span>@if (nombreError('nombres', nombresInput); as nomErr) { <small class="field-error" role="alert">{{ nomErr }}</small> }</label>
-        <label class="field-label">Apellidos<span class="input-shell" [class.invalid]="!!nombreError('apellidos', apellidosInput)"><input type="text" name="apellidos" #apellidosInput="ngModel" [(ngModel)]="form.apellidos" (input)="onNombreInput('apellidos', $event, apellidosInput)" (blur)="apellidosInvalidAttempt.set(false)" [pattern]="soloLetrasPattern" [disabled]="saving()" maxlength="80" required /></span>@if (nombreError('apellidos', apellidosInput); as apErr) { <small class="field-error" role="alert">{{ apErr }}</small> }</label>
-        <label class="field-label">Nombre de usuario<span class="input-shell"><input type="text" name="nombre_usuario" [(ngModel)]="form.nombre_usuario" [disabled]="saving()" maxlength="40" required /></span></label>
-        <label class="field-label">Correo<span class="input-shell"><input type="email" name="correo" [(ngModel)]="form.correo" [disabled]="saving()" maxlength="120" required email /></span></label>
-        <label class="field-label">Rol<span class="input-shell"><select name="id_rol" [(ngModel)]="form.id_rol" [disabled]="saving() || selected()?.id_usuario === auth.user()?.id_usuario" required><option [ngValue]="0" disabled>Selecciona rol</option>@for (role of roles(); track role.id_rol) { <option [ngValue]="role.id_rol">{{ roleLabels[role.nombre] }}</option> }</select></span></label>
+        <label class="field-label">Nombres<span class="ns-prime-field" [class.invalid]="!!nombreError('nombres', nombresInput)"><input pInputText [fluid]="true" type="text" name="nombres" #nombresInput="ngModel" [(ngModel)]="form.nombres" (input)="onNombreInput('nombres', $event, nombresInput)" (blur)="nombresInvalidAttempt.set(false)" [pattern]="soloLetrasPattern" [disabled]="saving()" maxlength="80" required /></span>@if (nombreError('nombres', nombresInput); as nomErr) { <small class="field-error" role="alert">{{ nomErr }}</small> }</label>
+        <label class="field-label">Apellidos<span class="ns-prime-field" [class.invalid]="!!nombreError('apellidos', apellidosInput)"><input pInputText [fluid]="true" type="text" name="apellidos" #apellidosInput="ngModel" [(ngModel)]="form.apellidos" (input)="onNombreInput('apellidos', $event, apellidosInput)" (blur)="apellidosInvalidAttempt.set(false)" [pattern]="soloLetrasPattern" [disabled]="saving()" maxlength="80" required /></span>@if (nombreError('apellidos', apellidosInput); as apErr) { <small class="field-error" role="alert">{{ apErr }}</small> }</label>
+        <label class="field-label">Nombre de usuario<span class="ns-prime-field"><input pInputText [fluid]="true" type="text" name="nombre_usuario" [(ngModel)]="form.nombre_usuario" [disabled]="saving()" maxlength="40" required /></span></label>
+        <label class="field-label">Correo<span class="ns-prime-field"><input pInputText [fluid]="true" type="email" name="correo" [(ngModel)]="form.correo" [disabled]="saving()" maxlength="120" required email /></span></label>
+        <div class="field-label"><label for="ns-usuarios-page-id_rol">Rol</label><p-select inputId="ns-usuarios-page-id_rol" name="id_rol" [options]="editorRoleOptions()" optionLabel="label" optionValue="value" [(ngModel)]="form.id_rol" placeholder="Selecciona rol" [fluid]="true" appendTo="body" [disabled]="saving() || selected()?.id_usuario === auth.user()?.id_usuario" required /></div>
         @if (!selected()) {
-        <label class="field-label">Contraseña inicial<span class="input-shell"><input type="password" name="password" [(ngModel)]="password" [disabled]="saving()" maxlength="72" required minlength="6" autocomplete="new-password" /></span></label>
+        <div class="field-label"><label for="ns-usuarios-page-password">Contraseña inicial</label><p-password inputId="ns-usuarios-page-password" name="password" [(ngModel)]="password" [toggleMask]="true" [feedback]="false" [fluid]="true" [disabled]="saving()" [maxlength]="72" required [minlength]="6" autocomplete="new-password" /></div>
         }
       </div>
-      <div class="modal-actions"><button type="button" class="secondary-button" [disabled]="saving()" (click)="close()">Cancelar</button><button type="submit" class="primary-button" [disabled]="saving() || !editor.valid || !isFormValid()">{{ saving() ? 'Guardando…' : 'Guardar' }}</button></div>
+      <div class="modal-actions"><button type="button" class="secondary-button" [disabled]="saving()" (click)="close()">Cancelar</button><p-button type="submit" styleClass="ns-submit" [loading]="saving()" [disabled]="saving() || !editor.valid || !isFormValid()" label="{{ saving() ? 'Guardando…' : 'Guardar' }}" /></div>
     </form>
-  </div>
+  </p-dialog>
 }

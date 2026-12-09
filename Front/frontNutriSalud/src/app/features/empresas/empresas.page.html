@@ -23,19 +23,20 @@
   }
 </section>
 @if (modal()) {
-  <div class="modal-backdrop" (click)="close()">
-    <form class="modal-card" role="dialog" aria-modal="true" aria-labelledby="admin-title" (click)="$event.stopPropagation()" (ngSubmit)="editor.valid && save()" #editor="ngForm">
-      <div class="modal-header"><div><h2 id="admin-title">{{ selected() ? 'Editar' : 'Registrar' }} empresa</h2><p>Completa los datos solicitados.</p></div><button type="button" class="row-button" aria-label="Cerrar" [disabled]="saving()" (click)="close()">×</button></div>
+  <p-dialog [visible]="true" [modal]="true" [draggable]="false" [resizable]="false" [dismissableMask]="false" [closable]="!saving()" [closeOnEscape]="!saving()" (visibleChange)="!$event && close()" appendTo="body" [baseZIndex]="2000" [style]="{width: '760px', maxWidth: 'calc(100vw - 24px)'}" [header]="selected() ? 'Editar empresa' : 'Registrar empresa'">
+    <form class="ns-form-content" (ngSubmit)="editor.valid && save()" #editor="ngForm">
+      <p class="subtitle mb-3">Completa los datos solicitados.</p>
       @if (formError()) { <p role="alert" class="subtitle">{{ formError() }}</p> }
+      @if (selected()) { <p class="subtitle" role="note">El RUC no puede modificarse después del registro.</p> }
       <div class="field-grid">
-        <label class="field-label">RUC<span class="input-shell"><input type="text" name="ruc" [(ngModel)]="form.ruc" [disabled]="saving()" maxlength="11" required pattern="[0-9]{11}" inputmode="numeric" /></span></label>
-        <label class="field-label">Razón social<span class="input-shell"><input type="text" name="razon_social" [(ngModel)]="form.razon_social" [disabled]="saving()" maxlength="150" required /></span></label>
-        <label class="field-label">Nombre de contacto<span class="input-shell"><input type="text" name="nombre_contacto" [(ngModel)]="form.nombre_contacto" [disabled]="saving()" maxlength="100" /></span></label>
-        <label class="field-label">Correo de contacto<span class="input-shell"><input type="email" name="correo_contacto" [(ngModel)]="form.correo_contacto" [disabled]="saving()" maxlength="120" email /></span></label>
-        <label class="field-label">Teléfono<span class="input-shell"><input type="text" name="telefono" [(ngModel)]="form.telefono" [disabled]="saving()" maxlength="20" /></span></label>
-        <label class="field-label">Dirección<span class="input-shell"><input type="text" name="direccion" [(ngModel)]="form.direccion" [disabled]="saving()" maxlength="200" /></span></label>
+        <label class="field-label">RUC<span class="ns-prime-field"><input pInputText [fluid]="true" type="text" name="ruc" [(ngModel)]="form.ruc" [disabled]="saving()" [readonly]="!!selected()" maxlength="11" required pattern="[0-9]{11}" inputmode="numeric" /></span></label>
+        <label class="field-label">Razón social<span class="ns-prime-field"><input pInputText [fluid]="true" type="text" name="razon_social" [(ngModel)]="form.razon_social" [disabled]="saving()" maxlength="150" required /></span></label>
+        <label class="field-label">Nombre de contacto<span class="ns-prime-field"><input pInputText [fluid]="true" type="text" name="nombre_contacto" [(ngModel)]="form.nombre_contacto" [disabled]="saving()" maxlength="100" /></span></label>
+        <label class="field-label">Correo de contacto<span class="ns-prime-field"><input pInputText [fluid]="true" type="email" name="correo_contacto" [(ngModel)]="form.correo_contacto" [disabled]="saving()" maxlength="120" email /></span></label>
+        <label class="field-label">Teléfono<span class="ns-prime-field"><input pInputText [fluid]="true" type="text" name="telefono" [(ngModel)]="form.telefono" [disabled]="saving()" maxlength="20" /></span></label>
+        <label class="field-label">Dirección<span class="ns-prime-field"><input pInputText [fluid]="true" type="text" name="direccion" [(ngModel)]="form.direccion" [disabled]="saving()" maxlength="200" /></span></label>
       </div>
-      <div class="modal-actions"><button type="button" class="secondary-button" [disabled]="saving()" (click)="close()">Cancelar</button><button type="submit" class="primary-button" [disabled]="saving() || !editor.valid">{{ saving() ? 'Guardando…' : 'Guardar' }}</button></div>
+      <div class="modal-actions"><button type="button" class="secondary-button" [disabled]="saving()" (click)="close()">Cancelar</button><p-button type="submit" styleClass="ns-submit" [loading]="saving()" [disabled]="saving() || !editor.valid" label="{{ saving() ? 'Guardando…' : 'Guardar' }}" /></div>
     </form>
-  </div>
+  </p-dialog>
 }

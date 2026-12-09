@@ -23,9 +23,12 @@ export class AnaliticaService {
   imc(f: FiltrosAnalitica) { return this.get<DashboardImc>('/dashboard/imc', f); }
   salto(f: FiltrosAnalitica) { return this.get<DashboardSalto>('/dashboard/salto-vertical', f); }
   seguimiento(id: number, f: Pick<FiltrosAnalitica, 'desde' | 'hasta'>) { return this.get<Seguimiento>(`/dashboard/trabajadores/${id}/seguimiento`, { ...f, modo: 'HISTORIAL' }); }
-  reporte(tipo: TipoReporte, f: FiltrosAnalitica) {
-    // Reportes devuelven JSON directo, no el envelope success/data.
-    return firstValueFrom(this.http.get(`${this.base}/reportes/${tipo}`, { params: parametros(f), responseType: 'blob' }));
+  reporte(tipo: TipoReporte, f: FiltrosAnalitica, formato: 'json' | 'pdf' | 'xlsx' = 'json') {
+    const suffix = formato === 'json' ? '' : `/${formato}`;
+    return firstValueFrom(this.http.get(`${this.base}/reportes/${tipo}${suffix}`, { params: parametros(f), responseType: 'blob' }));
+  }
+  reporteSeguimiento(id: number, f: Pick<FiltrosAnalitica, 'desde' | 'hasta'>, formato: 'pdf' | 'xlsx') {
+    return firstValueFrom(this.http.get(`${this.base}/reportes/trabajadores/${id}/seguimiento/${formato}`, { params: parametros({ ...f, modo: 'HISTORIAL' }), responseType: 'blob' }));
   }
   notificaciones(f: { page: number; size: number; estado?: string; tipo?: string }) { return this.get<Paginated<NotificacionResumen>>('/notificaciones-correo', f); }
   notificacion(id: number) { return this.get<NotificacionResumen>(`/notificaciones-correo/${id}`); }

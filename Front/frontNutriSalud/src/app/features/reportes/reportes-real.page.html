@@ -1,11 +1,19 @@
-<header class="page-header"><div><p class="eyebrow">NUTRISALUD</p><h1>Reportes</h1><p class="subtitle">Descarga indicadores reales de la API en formato JSON.</p></div></header>
-<section class="card" style="padding:20px"><form (ngSubmit)="descargar()" style="display:flex;gap:12px;flex-wrap:wrap;align-items:end">
-<label class="field-label">Reporte<span class="input-shell"><select name="tipo" [(ngModel)]="tipo" [disabled]="loading()"><option value="general">General</option>@if (medico()) { <option value="imc">IMC</option><option value="salto-vertical">Salto vertical</option> }</select></span></label>
-<label class="field-label">Empresa<span class="input-shell"><select name="empresa" [(ngModel)]="empresa" [disabled]="loading()"><option [ngValue]="0">Todas</option>@for (e of empresas(); track e.id_empresa) { <option [ngValue]="e.id_empresa">{{ e.razon_social }}</option> }</select></span></label>
-<label class="field-label">Desde (Lima)<span class="input-shell"><input type="datetime-local" name="desde" [(ngModel)]="desde" [disabled]="loading()"></span></label>
-<label class="field-label">Hasta exclusivo (Lima)<span class="input-shell"><input type="datetime-local" name="hasta" [(ngModel)]="hasta" [disabled]="loading()"></span></label>
-<label class="field-label">Agrupar por<span class="input-shell"><select name="periodo" [(ngModel)]="periodo" [disabled]="loading()"><option value="mes">Mes</option><option value="dia">Día</option></select></span></label>
-<button class="primary-button" type="submit" [disabled]="loading()">{{ loading() ? 'Generando...' : 'Descargar JSON' }}</button></form>
-<p class="subtitle">Sin fechas se consultan los últimos 90 días. Los reportes clínicos son confidenciales. PDF y Excel aún no disponibles.</p>
-@if (error()) { <p role="alert">{{ error() }}</p> } 
+<header class="page-header"><div><p class="eyebrow">NUTRISALUD</p><h1>Reportes</h1><p class="subtitle">Genera informes de salud ocupacional y descárgalos en el formato que necesites.</p></div></header>
+<section class="card ns-report-card">
+  <h2>Configurar reporte</h2>
+  <form class="ns-report-grid" (ngSubmit)="descargar()">
+    <div class="ns-report-field"><label for="report-type">Tipo de reporte</label><p-select inputId="report-type" name="tipo" [options]="tipos()" optionLabel="label" optionValue="value" [(ngModel)]="tipo" (ngModelChange)="cambioTipo()" [disabled]="loading()" /></div>
+    @if (tipo === 'seguimiento') {
+      <div class="ns-report-field"><label for="report-worker">ID del trabajador</label><input pInputText id="report-worker" name="trabajador" [(ngModel)]="trabajador" inputmode="numeric" [disabled]="loading()" required /><small>Es el número al final de la URL del detalle del trabajador.</small></div>
+    } @else {
+      <div class="ns-report-field"><label for="report-company">Empresa</label><p-select inputId="report-company" name="empresa" [options]="companyOptions()" optionLabel="label" optionValue="value" [(ngModel)]="empresa" [filter]="true" [disabled]="loading()" /></div>
+      <div class="ns-report-field"><label for="report-period">Agrupar por</label><p-select inputId="report-period" name="periodo" [options]="periodos" optionLabel="label" optionValue="value" [(ngModel)]="periodo" [disabled]="loading()" /></div>
+    }
+    <div class="ns-report-field"><label for="report-from">Desde (hora de Perú)</label><input pInputText id="report-from" type="datetime-local" name="desde" [(ngModel)]="desde" [disabled]="loading()" /></div>
+    <div class="ns-report-field"><label for="report-to">Hasta exclusivo (hora de Perú)</label><input pInputText id="report-to" type="datetime-local" name="hasta" [(ngModel)]="hasta" [disabled]="loading()" /></div>
+    <div class="ns-report-field"><label for="report-format">Formato</label><p-select inputId="report-format" name="formato" [options]="formatosDisponibles()" optionLabel="label" optionValue="value" [(ngModel)]="formato" [disabled]="loading()" /></div>
+    <div class="ns-report-actions"><p-button type="submit" label="Descargar reporte" [loading]="loading()" [disabled]="loading()" /></div>
+  </form>
+  <p class="subtitle">Sin fechas se consultan los últimos 90 días. Los reportes clínicos son confidenciales.</p>
+  @if (error()) { <p role="alert" class="ns-report-error">{{ error() }}</p> }
 </section>

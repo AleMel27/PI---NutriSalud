@@ -1,3 +1,8 @@
+import { TextareaModule } from 'primeng/textarea';
+import { SelectModule } from 'primeng/select';
+import { InputOtpModule } from 'primeng/inputotp';
+import { DialogModule } from 'primeng/dialog';
+import { ButtonModule } from 'primeng/button';
 import { ChangeDetectionStrategy, Component, inject, input, output, signal } from '@angular/core';
 import { UiFeedbackService } from '../../core/services/ui-feedback.service';
 import { UiConfirmationService } from '../../core/services/ui-confirmation.service';
@@ -14,7 +19,7 @@ import { apiErrorMessage } from '../../core/services/api-error';
 import { ahoraLima } from '../../core/services/clinica-form';
 
 @Component({
-  selector: 'app-acciones-clinicas', standalone: true, imports: [FutureCalendarNavigationDirective, DatePickerModule, FormsModule, EstadoAutorizacionPipe, FechaLimaPipe],
+  selector: 'app-acciones-clinicas', standalone: true, imports: [ButtonModule, DialogModule, InputOtpModule, SelectModule, TextareaModule, FutureCalendarNavigationDirective, DatePickerModule, FormsModule, EstadoAutorizacionPipe, FechaLimaPipe],
   templateUrl: './acciones-clinicas.component.html', changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AccionesClinicasComponent {
@@ -35,6 +40,7 @@ export class AccionesClinicasComponent {
   readonly resendAt = signal(0);
   readonly now = signal(Date.now());
   private timer?: ReturnType<typeof setInterval>;
+  readonly decisionOptions = [{label:'Autorizar',value:'AUTORIZADO'}, {label:'No autorizar',value:'NO_AUTORIZADO'}];
   codigo = '';
   decision: 'AUTORIZADO' | 'NO_AUTORIZADO' = 'AUTORIZADO';
   observacion = '';

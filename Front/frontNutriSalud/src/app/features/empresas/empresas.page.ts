@@ -1,3 +1,4 @@
+import { DialogModule } from 'primeng/dialog';
 import { SelectModule } from 'primeng/select';
 import { UiFeedbackService } from '../../core/services/ui-feedback.service';
 import { UiConfirmationService } from '../../core/services/ui-confirmation.service';
@@ -18,7 +19,7 @@ import { IconComponent } from '../../shared/components/icon/icon.component';
 
 @Component({
   selector: 'app-empresas-page', standalone: true,
-  imports: [DataTableComponent, SelectModule, ButtonModule, InputTextModule, TagModule, FormsModule, IconComponent],
+  imports: [DialogModule, DataTableComponent, SelectModule, ButtonModule, InputTextModule, TagModule, FormsModule, IconComponent],
   templateUrl: './empresas.page.html', styleUrl: '../../shared/data-table/table-filters.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -87,7 +88,8 @@ export class EmpresasPage {
     this.formError.set('');
     try {
       if (row) {
-        await this.api.editarEmpresa(row.id_empresa, datos);
+        const { ruc: _ruc, ...cambios } = datos;
+        await this.api.editarEmpresa(row.id_empresa, cambios);
       } else await this.api.crearEmpresa(datos);
       this.modal.set(false);
       

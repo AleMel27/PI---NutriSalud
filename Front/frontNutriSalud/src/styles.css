@@ -1800,3 +1800,13 @@ textarea {
   color: #783c92; background: #f0def7; font-size: .75rem; font-weight: 700;
 }
 .ns-expiry-calendar button[data-ns-blocked="true"] { opacity: .45; cursor: not-allowed; }
+
+/* NutriSalud: formularios PrimeNG */
+.ns-form-content { display: grid; gap: 1rem; min-width: 0; }
+.ns-form-content .field-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.ns-prime-field { display: block; width: 100%; min-width: 0; }
+.ns-prime-field.invalid .p-inputtext { border-color: var(--p-red-500, #dc2626); }
+.ns-form-content .field-label, .evaluation-form .field-label { display: flex; flex-direction: column; gap: .4rem; min-width: 0; }
+.ns-form-content .modal-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .75rem; }
+.ns-submit { min-height: 42px; }
+@media (max-width: 640px) { .ns-form-content .field-grid { grid-template-columns: minmax(0, 1fr); } }
