@@ -1,4 +1,3 @@
-from pydantic import ValidationError
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -84,12 +83,16 @@ def registrar(db: Session, datos: TrabajadorCreate, *, actor: Usuario) -> Trabaj
         _exigir_empresa_activa(empresa)
         if trabajador_repository.buscar_por_documento(db, datos.tipo_documento, datos.numero_documento) is not None:
             raise AppError(409, "El documento de identidad ya está registrado", "DOCUMENTO_DUPLICADO")
+        if trabajador_repository.buscar_por_correo(db, str(datos.correo)) is not None:
+            raise AppError(409, "El correo electrónico ya está registrado para otro trabajador.", "CORREO_DUPLICADO")
         trabajador = Trabajador(**datos.model_dump(), correo_verificado=False, fecha_verificacion_correo=None)
         trabajador.empresa = empresa
         trabajador_repository.registrar(db, trabajador)
         return _confirmar(db, trabajador, actor, "REGISTRAR", list(datos.model_dump()))
     except IntegrityError as error:
         db.rollback()
+        if es_duplicado(error, "uq_trabajador_correo"):
+            raise AppError(409, "El correo electrónico ya está registrado para otro trabajador.", "CORREO_DUPLICADO") from None
         if es_duplicado(error, "uq_trabajador_documento"):
             raise AppError(409, "El documento de identidad ya está registrado", "DOCUMENTO_DUPLICADO") from None
         raise
@@ -117,19 +120,12 @@ def actualizar(db: Session, id_trabajador: int, datos: TrabajadorUpdate, *, acto
             db.rollback()
             return respuesta
         if "tipo_documento" in cambios or "numero_documento" in cambios:
-            tipo = cambios.get("tipo_documento", trabajador.tipo_documento)
-            numero = cambios.get("numero_documento", trabajador.numero_documento)
-            try:
-                TrabajadorUpdate(tipo_documento=tipo, numero_documento=numero)
-            except ValidationError:
-                raise AppError(422, "Los datos de la solicitud no son válidos", "ERROR_VALIDACION") from None
-            duplicado = trabajador_repository.buscar_por_documento(db, tipo, numero)
-            if duplicado is not None and duplicado.id_trabajador != id_trabajador:
-                raise AppError(409, "El documento de identidad ya está registrado", "DOCUMENTO_DUPLICADO")
-            trabajador.tipo_documento = tipo
-            trabajador.numero_documento = numero
+            raise AppError(409, "El documento de identidad no puede modificarse después del registro.", "DOCUMENTO_INMUTABLE")
         canceladas = 0
         if "correo" in cambios:
+            duplicado = trabajador_repository.buscar_por_correo(db, str(datos.correo))
+            if duplicado is not None and duplicado.id_trabajador != id_trabajador:
+                raise AppError(409, "El correo electrónico ya está registrado para otro trabajador.", "CORREO_DUPLICADO")
             canceladas = notificacion_correo_service.cancelar_por_cambio_correo(db, id_trabajador, trabajador.correo)
             verificacion_correo_repository.cancelar_pendientes(db, id_trabajador, trabajador.correo)
             trabajador.correo = str(datos.correo)
@@ -147,6 +143,8 @@ def actualizar(db: Session, id_trabajador: int, datos: TrabajadorUpdate, *, acto
         return _confirmar(db, trabajador, actor, "ACTUALIZAR", list(cambios), canceladas=canceladas)
     except IntegrityError as error:
         db.rollback()
+        if es_duplicado(error, "uq_trabajador_correo"):
+            raise AppError(409, "El correo electrónico ya está registrado para otro trabajador.", "CORREO_DUPLICADO") from None
         if es_duplicado(error, "uq_trabajador_documento"):
             raise AppError(409, "El documento de identidad ya está registrado", "DOCUMENTO_DUPLICADO") from None
         raise

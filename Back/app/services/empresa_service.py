@@ -79,10 +79,7 @@ def actualizar(db: Session, id_empresa: int, datos: EmpresaUpdate, *, actor: Usu
             db.rollback()
             return respuesta
         if "ruc" in cambios:
-            duplicada = empresa_repository.buscar_por_ruc(db, datos.ruc)
-            if duplicada is not None and duplicada.id_empresa != id_empresa:
-                raise AppError(409, "El RUC ya está registrado", "RUC_DUPLICADO")
-        empresa.ruc = cambios.get("ruc", empresa.ruc)
+            raise AppError(409, "El RUC no puede modificarse después del registro.", "RUC_INMUTABLE")
         empresa.razon_social = cambios.get("razon_social", empresa.razon_social)
         empresa.nombre_contacto = cambios.get("nombre_contacto", empresa.nombre_contacto)
         empresa.correo_contacto = cambios.get("correo_contacto", empresa.correo_contacto)

@@ -23,6 +23,7 @@ class Trabajador(Base):
         PrimaryKeyConstraint(name="pk_trabajador"),
         CheckConstraint("(correo_verificado = 0 AND fecha_verificacion_correo IS NULL) OR (correo_verificado = 1 AND fecha_verificacion_correo IS NOT NULL)", name="ck_trabajador_correo_verificado"),
         UniqueConstraint("tipo_documento", "numero_documento", name="uq_trabajador_documento"),
+        UniqueConstraint("correo", name="uq_trabajador_correo"),
         Index("idx_trabajador_empresa", "id_empresa"),
         Index("idx_trabajador_apellidos", "apellidos", "nombres"),
         {"mysql_engine": "InnoDB"},

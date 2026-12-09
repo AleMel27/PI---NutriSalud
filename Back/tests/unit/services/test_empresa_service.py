@@ -105,12 +105,13 @@ def test_sin_cambios_no_audita_y_libera_locks(db, entorno, datos):
 
 
 def test_campos_permitidos_y_cambio_ruc(db, entorno):
-    datos = EmpresaUpdate(ruc="20999999999", razon_social="Otra", nombre_contacto="Contacto",
+    datos = EmpresaUpdate(ruc=entorno.empresa.ruc, razon_social="Otra", nombre_contacto="Contacto",
                           correo_contacto="contacto@example.com", telefono="123", direccion="Dirección", activo=False)
     salida = servicio.actualizar(db, 1, datos, actor=entorno.actor)
-    for campo, valor in datos.model_dump().items():
+    for campo, valor in datos.model_dump(exclude_unset=True).items():
         assert getattr(salida, campo) == valor
-    entorno.ruc.assert_called_once_with(db, datos.ruc)
+    entorno.ruc.assert_not_called()
+    db.commit.assert_called_once()
 
 
 @pytest.mark.parametrize("operacion", ["registrar", "actualizar"])
@@ -121,8 +122,11 @@ def test_duplicidad_previa(db, entorno, operacion):
             servicio.registrar(db, EmpresaCreate(**EMPRESA), actor=entorno.actor)
         else:
             servicio.actualizar(db, 1, EmpresaUpdate(ruc="20999999999"), actor=entorno.actor)
-    assert error.value.code == "RUC_DUPLICADO"
+    assert error.value.status_code == 409
+    assert error.value.code == ("RUC_DUPLICADO" if operacion == "registrar" else "RUC_INMUTABLE")
+    entorno.actualizar.assert_not_called()
     entorno.auditar.assert_not_called()
+    db.commit.assert_not_called()
     db.rollback.assert_called_once()
 
 

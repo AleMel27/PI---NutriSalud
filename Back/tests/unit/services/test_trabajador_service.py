@@ -39,6 +39,8 @@ def entorno(db, monkeypatch):
     monkeypatch.setattr(autorizacion.usuario_repository, "buscar_para_autorizacion", Mock(return_value=actor))
     monkeypatch.setattr(servicio.trabajador_repository, "buscar_por_id", funciones["buscar"])
     monkeypatch.setattr(servicio.trabajador_repository, "buscar_por_documento", funciones["documento"])
+    funciones["correo"] = Mock(return_value=None)
+    monkeypatch.setattr(servicio.trabajador_repository, "buscar_por_correo", funciones["correo"])
     monkeypatch.setattr(servicio.empresa_repository, "buscar_por_id", funciones["empresa_buscar"])
     monkeypatch.setattr(servicio.trabajador_repository, "registrar", funciones["registrar"])
     monkeypatch.setattr(servicio.trabajador_repository, "actualizar", funciones["actualizar"])
@@ -138,28 +140,28 @@ def test_cambio_correo_invalida_y_cancela_el_anterior(db, entorno):
     db.commit.assert_called_once()
 
 
-@pytest.mark.parametrize("datos,duplicado,codigo", [({"numero_documento": "11234567"}, False, None),
-    ({"tipo_documento": "PASAPORTE"}, True, "DOCUMENTO_DUPLICADO"),
-    ({"tipo_documento": "DNI"}, False, "ERROR_VALIDACION")])
-def test_documento_compuesto_y_fusion_parcial(db, entorno, datos, duplicado, codigo):
-    if codigo == "ERROR_VALIDACION":
-        entorno.trabajador.tipo_documento = "CE"
-        entorno.trabajador.numero_documento = "ABC"
-    entorno.documento.return_value = Trabajador(id_trabajador=5) if duplicado else None
-    if codigo:
-        with pytest.raises(AppError) as error:
-            servicio.actualizar(db, 1, TrabajadorUpdate(**datos), actor=entorno.actor)
-        assert error.value.code == codigo
-        db.rollback.assert_called_once()
-    else:
-        assert servicio.actualizar(db, 1, TrabajadorUpdate(**datos), actor=entorno.actor).numero_documento == "11234567"
-        entorno.documento.assert_called_once_with(db, "DNI", "11234567")
+@pytest.mark.parametrize("datos", [{"numero_documento": "11234567"}, {"tipo_documento": "PASAPORTE"}, {"tipo_documento": "CE", "numero_documento": "ABC"}])
+def test_documento_compuesto_y_fusion_parcial(db, entorno, datos):
+    with pytest.raises(AppError) as error:
+        servicio.actualizar(db, 1, TrabajadorUpdate(**datos), actor=entorno.actor)
+    assert (error.value.status_code, error.value.code) == (409, "DOCUMENTO_INMUTABLE")
+    entorno.actualizar.assert_not_called()
+    entorno.auditar.assert_not_called()
+    entorno.cancelar.assert_not_called()
+    db.commit.assert_not_called()
+    db.rollback.assert_called_once()
 
 
 def test_documento_del_mismo_trabajador_no_es_duplicado(db, entorno):
-    entorno.documento.return_value = entorno.trabajador
-    salida = servicio.actualizar(db, 1, TrabajadorUpdate(numero_documento="11234567"), actor=entorno.actor)
-    assert salida.numero_documento == "11234567"
+    datos = TrabajadorUpdate(tipo_documento=entorno.trabajador.tipo_documento,
+                             numero_documento=entorno.trabajador.numero_documento,
+                             cargo="Analista")
+    salida = servicio.actualizar(db, 1, datos, actor=entorno.actor)
+    assert salida.numero_documento == datos.numero_documento
+    assert salida.tipo_documento == datos.tipo_documento
+    assert salida.cargo == "Analista"
+    assert entorno.auditar.call_args.args[1].detalle == {"campos": ["cargo"]}
+    db.commit.assert_called_once()
 
 
 def test_transferencia_pendiente_no_escribe(db, entorno):
@@ -275,3 +277,44 @@ def test_rollback_de_operacion_completa(db, entorno, operacion, paso):
     assert error.value is fallo
     db.rollback.assert_called_once()
     db.close.assert_not_called()
+
+
+@pytest.mark.parametrize("edicion", [False, True])
+def test_correo_duplicado_previo(db, entorno, edicion):
+    entorno.correo.return_value = Trabajador(id_trabajador=99, activo=False)
+    with pytest.raises(AppError) as exc:
+        if edicion:
+            servicio.actualizar(db, 1, TrabajadorUpdate(correo="otro@example.com"), actor=entorno.actor)
+        else:
+            servicio.registrar(db, TrabajadorCreate(**TRABAJADOR), actor=entorno.actor)
+    assert exc.value.code == "CORREO_DUPLICADO"
+    assert exc.value.status_code == 409
+    entorno.cancelar.assert_not_called()
+    servicio.notificacion_correo_service.cancelar_por_cambio_correo.assert_not_called()
+    entorno.auditar.assert_not_called()
+    db.commit.assert_not_called()
+    db.rollback.assert_called_once()
+
+
+@pytest.mark.parametrize("edicion", [False, True])
+def test_correo_duplicado_concurrente(db, entorno, edicion):
+    error = IntegrityError("INSERT", {}, MySQLIntegrityError(1062, "Duplicate entry 'x' for key 'trabajador.uq_trabajador_correo'"))
+    (entorno.actualizar if edicion else entorno.registrar).side_effect = error
+    with pytest.raises(AppError) as exc:
+        if edicion:
+            servicio.actualizar(db, 1, TrabajadorUpdate(correo="otro@example.com"), actor=entorno.actor)
+        else:
+            servicio.registrar(db, TrabajadorCreate(**TRABAJADOR), actor=entorno.actor)
+    assert exc.value.code == "CORREO_DUPLICADO"
+    db.rollback.assert_called_once()
+    db.commit.assert_not_called()
+
+
+@pytest.mark.parametrize("campo", ["nombres", "apellidos"])
+@pytest.mark.parametrize("valor", ["José123", "Ana@", "   "])
+def test_nombre_invalido_en_entrada(campo, valor):
+    from pydantic import ValidationError
+    with pytest.raises(ValidationError):
+        TrabajadorCreate(**{**TRABAJADOR, campo: valor})
+    with pytest.raises(ValidationError):
+        TrabajadorUpdate(**{campo: valor})

@@ -16,6 +16,10 @@ def buscar_por_documento(db: Session, tipo_documento: TipoDocumento, numero_docu
                                                Trabajador.numero_documento == numero_documento))
 
 
+def buscar_por_correo(db: Session, correo: str) -> Trabajador | None:
+    return db.scalar(select(Trabajador).where(Trabajador.correo == correo))
+
+
 def _filtrar(consulta, busqueda: str | None, id_empresa: int | None,
              activo: bool | None, correo_verificado: bool | None):
     if busqueda is not None:

@@ -1,6 +1,6 @@
 import re
 from typing import Self
-from pydantic import StrictBool, model_validator
+from pydantic import StrictBool, field_validator, model_validator
 from app.models.enums import Sexo, TipoDocumento
 from app.schemas._common import (
     Entrada, Parcial, Respuesta, IdInt, Texto15, Texto80, Texto20, Correo, Fecha, Nacimiento,
@@ -20,6 +20,13 @@ class DocumentoMixin:
 
 
 class TrabajadorBase(DocumentoMixin, Entrada):
+    @field_validator("nombres", "apellidos")
+    @classmethod
+    def validar_nombre(cls, valor: str) -> str:
+        if not re.fullmatch(r"(?=.*[A-Za-zÁÉÍÓÚáéíóúÜüÑñ])[A-Za-zÁÉÍÓÚáéíóúÜüÑñ ]+", valor):
+            raise ValueError("Los nombres y apellidos solo pueden contener letras y espacios")
+        return valor
+
     id_empresa: IdInt
     tipo_documento: TipoDocumento = TipoDocumento.DNI
     numero_documento: Texto15
@@ -40,6 +47,13 @@ class TrabajadorCreate(TrabajadorBase):
 
 class TrabajadorUpdate(DocumentoMixin, Parcial):
     """Si falta parte del par documento, el servicio validará con el dato persistido."""
+    @field_validator("nombres", "apellidos")
+    @classmethod
+    def validar_nombre(cls, valor: str) -> str:
+        if not re.fullmatch(r"(?=.*[A-Za-zÁÉÍÓÚáéíóúÜüÑñ])[A-Za-zÁÉÍÓÚáéíóúÜüÑñ ]+", valor):
+            raise ValueError("Los nombres y apellidos solo pueden contener letras y espacios")
+        return valor
+
     id_empresa: IdInt = omitido()
     tipo_documento: TipoDocumento = omitido()
     numero_documento: Texto15 = omitido()
